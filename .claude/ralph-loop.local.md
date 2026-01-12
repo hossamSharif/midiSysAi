@@ -84,3 +84,10 @@ Review and improve feature 001-firebase-integration using rotating persona revie
 - Improvement: Created services/firebase/errors.ts with bilingual error messages
 - Commit: c75fb4d [Business Analyst] Create error handling utilities service (T013)
 - Progress: Phase 2 now 3/7 complete (T008, T011, T013)
+
+### Iteration 12 - Code Reviewer (12 % 6 = 0)
+- Reviewed code for bugs, security, unhandled errors
+- Found: onAuthChange has unhandled promise rejection if getIdTokenResult() fails
+- Improvement: Added try-catch to onAuthChange, graceful fallback to basic user info
+- Commit: 1474fd5 [Code Reviewer] Add try-catch to onAuthChange for token fetch resilience
+- Status: Build passes, 12 tests passing
