@@ -75,6 +75,7 @@ const INITIAL_STATE: ClinicState = {
 
 const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [showLogin, setShowLogin] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -97,6 +98,18 @@ const App: React.FC = () => {
   };
 
   const isRTL = state.settings.language === 'ar';
+
+  // Check for existing auth session on mount
+  // TODO: Replace with Firebase onAuthStateChanged listener
+  useEffect(() => {
+    const checkAuthSession = async () => {
+      // Simulate auth check delay (will be replaced with Firebase)
+      await new Promise(resolve => setTimeout(resolve, 500));
+      // Currently no session persistence - user starts logged out
+      setIsAuthLoading(false);
+    };
+    checkAuthSession();
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('clinic_data', JSON.stringify(state));
@@ -139,6 +152,23 @@ const App: React.FC = () => {
       setActiveTab('invoices');
     }
   };
+
+  // Show loading screen while checking auth state
+  if (isAuthLoading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center" dir={isRTL ? 'rtl' : 'ltr'}>
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center shadow-xl shadow-blue-100 animate-pulse">
+            <Stethoscope className="text-white w-10 h-10" />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-5 h-5 border-2 border-blue-600/30 border-t-blue-600 rounded-full animate-spin"></span>
+            <span className="text-slate-500 font-medium">{isRTL ? "جاري التحميل..." : "Loading..."}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!user && !showLogin) {
     return <LandingPage t={t} isRTL={isRTL} onLoginClick={() => setShowLogin(true)} />;
