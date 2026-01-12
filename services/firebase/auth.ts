@@ -71,16 +71,26 @@ export async function signOut(): Promise<void> {
 export function onAuthChange(callback: (user: AuthUser | null) => void): () => void {
   return onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
     if (firebaseUser) {
-      // Get fresh token with claims (handles silent refresh)
-      const tokenResult = await firebaseUser.getIdTokenResult();
-      const claims = tokenResult.claims;
+      try {
+        // Get fresh token with claims (handles silent refresh)
+        const tokenResult = await firebaseUser.getIdTokenResult();
+        const claims = tokenResult.claims;
 
-      callback({
-        uid: firebaseUser.uid,
-        email: firebaseUser.email,
-        clinicId: claims.clinicId as string | undefined,
-        role: claims.role as 'ADMIN' | 'RECEPTIONIST' | undefined,
-      });
+        callback({
+          uid: firebaseUser.uid,
+          email: firebaseUser.email,
+          clinicId: claims.clinicId as string | undefined,
+          role: claims.role as 'ADMIN' | 'RECEPTIONIST' | undefined,
+        });
+      } catch (error) {
+        // If token fetch fails, still provide basic user info
+        // This prevents auth state from being stuck in loading
+        console.warn('Failed to get token claims:', error);
+        callback({
+          uid: firebaseUser.uid,
+          email: firebaseUser.email,
+        });
+      }
     } else {
       callback(null);
     }

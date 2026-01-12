@@ -1,0 +1,496 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Clinic Management Firestore Schema",
+  "description": "JSON Schema defining Firestore document structures for the clinic management SaaS",
+  "version": "1.0.0",
+  "definitions": {
+    "Timestamp": {
+      "type": "object",
+      "description": "Firestore Timestamp object",
+      "properties": {
+        "seconds": { "type": "integer" },
+        "nanoseconds": { "type": "integer" }
+      },
+      "required": ["seconds", "nanoseconds"]
+    },
+    "UserRole": {
+      "type": "string",
+      "enum": ["ADMIN", "RECEPTIONIST"]
+    },
+    "QueueStatus": {
+      "type": "string",
+      "enum": ["WAITING", "IN_PROGRESS", "COMPLETED", "CANCELLED"]
+    },
+    "PriorityLevel": {
+      "type": "string",
+      "enum": ["NORMAL", "URGENT", "EMERGENCY"]
+    },
+    "PaymentMethod": {
+      "type": "string",
+      "enum": ["CASH", "BANK"]
+    },
+    "InvoiceStatus": {
+      "type": "string",
+      "enum": ["PAID", "UNPAID"]
+    },
+    "Language": {
+      "type": "string",
+      "enum": ["en", "ar"]
+    }
+  },
+  "collections": {
+    "clinics": {
+      "path": "/clinics/{clinicId}",
+      "description": "Root clinic document containing metadata and settings",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Firestore document ID"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Clinic display name"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "ISO 4217 currency code"
+          },
+          "currencySymbol": {
+            "type": "string",
+            "maxLength": 5,
+            "description": "Currency display symbol"
+          },
+          "language": {
+            "$ref": "#/definitions/Language"
+          },
+          "expenseCategories": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "User-defined expense categories"
+          },
+          "balanceCash": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Current cash balance"
+          },
+          "balanceBank": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Current bank balance"
+          },
+          "createdAt": {
+            "$ref": "#/definitions/Timestamp"
+          },
+          "updatedAt": {
+            "$ref": "#/definitions/Timestamp"
+          }
+        },
+        "required": ["id", "name", "currency", "currencySymbol", "language", "expenseCategories", "balanceCash", "balanceBank", "createdAt", "updatedAt"]
+      },
+      "subcollections": {
+        "users": {
+          "path": "/clinics/{clinicId}/users/{userId}",
+          "description": "Staff accounts linked to Firebase Auth",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Firestore document ID"
+              },
+              "authUid": {
+                "type": "string",
+                "description": "Firebase Authentication UID"
+              },
+              "email": {
+                "type": "string",
+                "format": "email",
+                "description": "Login email address"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Display name"
+              },
+              "role": {
+                "$ref": "#/definitions/UserRole"
+              },
+              "active": {
+                "type": "boolean",
+                "description": "Account enabled status"
+              },
+              "createdAt": {
+                "$ref": "#/definitions/Timestamp"
+              },
+              "updatedAt": {
+                "$ref": "#/definitions/Timestamp"
+              }
+            },
+            "required": ["id", "authUid", "email", "name", "role", "active", "createdAt", "updatedAt"]
+          }
+        },
+        "doctors": {
+          "path": "/clinics/{clinicId}/doctors/{doctorId}",
+          "description": "Medical professionals with commission tracking",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "specialization": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "commissionRate": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Commission percentage"
+              },
+              "totalEarned": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Cumulative earnings"
+              },
+              "totalPaid": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Cumulative payouts"
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "createdAt": {
+                "$ref": "#/definitions/Timestamp"
+              },
+              "updatedAt": {
+                "$ref": "#/definitions/Timestamp"
+              }
+            },
+            "required": ["id", "name", "specialization", "commissionRate", "totalEarned", "totalPaid", "active", "createdAt", "updatedAt"]
+          }
+        },
+        "services": {
+          "path": "/clinics/{clinicId}/services/{serviceId}",
+          "description": "Billable medical services",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "price": {
+                "type": "number",
+                "minimum": 0
+              },
+              "doctorId": {
+                "type": "string",
+                "description": "Optional associated doctor"
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "createdAt": {
+                "$ref": "#/definitions/Timestamp"
+              },
+              "updatedAt": {
+                "$ref": "#/definitions/Timestamp"
+              }
+            },
+            "required": ["id", "name", "description", "price", "active", "createdAt", "updatedAt"]
+          }
+        },
+        "invoices": {
+          "path": "/clinics/{clinicId}/invoices/{invoiceId}",
+          "description": "Patient billing records",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "patientName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "patientPhone": {
+                "type": "string"
+              },
+              "doctorId": {
+                "type": "string"
+              },
+              "doctorName": {
+                "type": "string",
+                "description": "Denormalized for display"
+              },
+              "services": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "serviceId": { "type": "string" },
+                    "serviceName": { "type": "string" },
+                    "price": { "type": "number", "minimum": 0 },
+                    "discount": { "type": "number", "minimum": 0 },
+                    "doctorId": { "type": "string" }
+                  },
+                  "required": ["serviceId", "serviceName", "price", "discount"]
+                }
+              },
+              "totalAmount": {
+                "type": "number",
+                "minimum": 0
+              },
+              "discountTotal": {
+                "type": "number",
+                "minimum": 0
+              },
+              "netAmount": {
+                "type": "number",
+                "minimum": 0
+              },
+              "paymentMethod": {
+                "$ref": "#/definitions/PaymentMethod"
+              },
+              "status": {
+                "$ref": "#/definitions/InvoiceStatus"
+              },
+              "comments": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "receptionistId": {
+                "type": "string"
+              },
+              "createdAt": {
+                "$ref": "#/definitions/Timestamp"
+              }
+            },
+            "required": ["id", "patientName", "patientPhone", "doctorId", "doctorName", "services", "totalAmount", "discountTotal", "netAmount", "paymentMethod", "status", "receptionistId", "createdAt"]
+          }
+        },
+        "expenses": {
+          "path": "/clinics/{clinicId}/expenses/{expenseId}",
+          "description": "Operational expenses",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "category": {
+                "type": "string"
+              },
+              "date": {
+                "$ref": "#/definitions/Timestamp"
+              },
+              "approved": {
+                "type": "boolean"
+              },
+              "addedBy": {
+                "type": "string",
+                "description": "User name"
+              },
+              "addedByUserId": {
+                "type": "string",
+                "description": "User ID reference"
+              },
+              "paymentMethod": {
+                "$ref": "#/definitions/PaymentMethod"
+              },
+              "createdAt": {
+                "$ref": "#/definitions/Timestamp"
+              },
+              "updatedAt": {
+                "$ref": "#/definitions/Timestamp"
+              }
+            },
+            "required": ["id", "description", "amount", "category", "date", "approved", "addedBy", "addedByUserId", "paymentMethod", "createdAt", "updatedAt"]
+          }
+        },
+        "doctorPayments": {
+          "path": "/clinics/{clinicId}/doctorPayments/{paymentId}",
+          "description": "Commission payouts to doctors",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "doctorId": {
+                "type": "string"
+              },
+              "doctorName": {
+                "type": "string",
+                "description": "Denormalized for display"
+              },
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "date": {
+                "$ref": "#/definitions/Timestamp"
+              },
+              "paymentMethod": {
+                "$ref": "#/definitions/PaymentMethod"
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "invoiceId": {
+                "type": "string",
+                "description": "Optional linked invoice"
+              },
+              "createdAt": {
+                "$ref": "#/definitions/Timestamp"
+              }
+            },
+            "required": ["id", "doctorId", "doctorName", "amount", "date", "paymentMethod", "createdAt"]
+          }
+        },
+        "queue": {
+          "path": "/clinics/{clinicId}/queue/{queueItemId}",
+          "description": "Patient queue with real-time sync",
+          "realtime": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "patientName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "patientPhone": {
+                "type": "string"
+              },
+              "doctorId": {
+                "type": "string"
+              },
+              "doctorName": {
+                "type": "string"
+              },
+              "status": {
+                "$ref": "#/definitions/QueueStatus"
+              },
+              "priority": {
+                "$ref": "#/definitions/PriorityLevel"
+              },
+              "order": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Display order within status group"
+              },
+              "checkInTime": {
+                "$ref": "#/definitions/Timestamp"
+              },
+              "startTime": {
+                "$ref": "#/definitions/Timestamp",
+                "description": "Set when status changes to IN_PROGRESS"
+              },
+              "endTime": {
+                "$ref": "#/definitions/Timestamp",
+                "description": "Set when status changes to COMPLETED"
+              },
+              "createdAt": {
+                "$ref": "#/definitions/Timestamp"
+              },
+              "updatedAt": {
+                "$ref": "#/definitions/Timestamp"
+              }
+            },
+            "required": ["id", "patientName", "patientPhone", "doctorId", "doctorName", "status", "priority", "order", "checkInTime", "createdAt", "updatedAt"]
+          }
+        }
+      }
+    }
+  },
+  "indexes": [
+    {
+      "collection": "invoices",
+      "fields": [
+        { "field": "createdAt", "direction": "DESCENDING" }
+      ],
+      "purpose": "List invoices by creation date"
+    },
+    {
+      "collection": "expenses",
+      "fields": [
+        { "field": "date", "direction": "DESCENDING" },
+        { "field": "approved", "direction": "ASCENDING" }
+      ],
+      "purpose": "Filter expenses by date and approval status"
+    },
+    {
+      "collection": "queue",
+      "fields": [
+        { "field": "status", "direction": "ASCENDING" },
+        { "field": "order", "direction": "ASCENDING" }
+      ],
+      "purpose": "Order queue items within status groups"
+    },
+    {
+      "collection": "queue",
+      "fields": [
+        { "field": "status", "direction": "ASCENDING" },
+        { "field": "checkInTime", "direction": "ASCENDING" }
+      ],
+      "purpose": "Order waiting patients by check-in time"
+    },
+    {
+      "collection": "doctorPayments",
+      "fields": [
+        { "field": "doctorId", "direction": "ASCENDING" },
+        { "field": "date", "direction": "DESCENDING" }
+      ],
+      "purpose": "Doctor payment history lookup"
+    }
+  ],
+  "securityRules": {
+    "description": "See firestore.rules file for complete security rules implementation",
+    "summary": {
+      "authentication": "All operations require Firebase Auth",
+      "tenantIsolation": "Users can only access their clinic's data via custom claims",
+      "roleBasedAccess": {
+        "ADMIN": "Full read/write on all collections",
+        "RECEPTIONIST": "Full access to queue, invoices, expenses; read-only on doctors, services, settings"
+      }
+    }
+  }
+}

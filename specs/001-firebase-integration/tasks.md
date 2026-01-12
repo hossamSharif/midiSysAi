@@ -1,0 +1,284 @@
+# Tasks: Firebase Backend Integration
+
+**Input**: Design documents from `/specs/001-firebase-integration/`
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/firestore-schema.json
+
+**Tests**: Not explicitly requested in the feature specification - test tasks are omitted.
+
+**Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
+- Include exact file paths in descriptions
+
+## Path Conventions
+
+Based on plan.md structure:
+- Services: `services/firebase/`
+- Contexts: `contexts/`
+- Components: `components/`
+- Types: `types.ts`
+- Security Rules: `firestore.rules`
+
+---
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: Project initialization, Firebase SDK setup, and base configuration
+
+- [ ] T001 Install Firebase SDK and dev dependencies via npm (firebase@^10.0.0, firebase-tools)
+- [ ] T002 Create Firebase configuration file in services/firebase/config.ts
+- [ ] T003 [P] Create .env.local template with VITE_FIREBASE_* environment variables
+- [ ] T004 [P] Add Firebase TypeScript types and interfaces to types.ts
+- [ ] T005 Initialize Firebase project with firebase init (Firestore, Emulators)
+- [ ] T006 Create firestore.rules with security rule helpers (isAuthenticated, belongsToClinic, isAdmin, isStaff)
+- [ ] T007 Create firestore.indexes.json with required composite indexes
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: Core infrastructure that MUST be complete before ANY user story can be implemented
+
+**CRITICAL**: No user story work can begin until this phase is complete
+
+- [ ] T008 Create authentication service with login/logout/session in services/firebase/auth.ts
+- [ ] T009 Create Firestore operations service (CRUD helpers) in services/firebase/firestore.ts
+- [ ] T010 [P] Create custom React hooks for Firebase in services/firebase/hooks.ts
+- [ ] T011 Create AuthContext provider with user state management in contexts/AuthContext.tsx
+- [ ] T012 Create ClinicContext provider with clinic data state in contexts/ClinicContext.tsx
+- [ ] T013 Create error handling utilities with user-friendly messages in services/firebase/errors.ts
+- [ ] T014 Wrap App.tsx with AuthProvider and ClinicProvider contexts
+
+**Checkpoint**: Foundation ready - user story implementation can now begin
+
+---
+
+## Phase 3: User Story 1 - Staff Authentication (Priority: P1)
+
+**Goal**: Clinic staff can securely log into the system with email/password and maintain persistent sessions
+
+**Independent Test**: Create Firebase Auth user, log in, verify session persists after browser refresh, log out, verify session cleared
+
+### Implementation for User Story 1
+
+- [ ] T015 [US1] Implement signInWithEmailAndPassword in services/firebase/auth.ts
+- [ ] T016 [US1] Implement signOut functionality in services/firebase/auth.ts
+- [ ] T017 [US1] Implement onAuthStateChanged listener for session persistence in services/firebase/auth.ts
+- [ ] T018 [US1] Implement getIdTokenResult for custom claims (clinicId, role) in services/firebase/auth.ts
+- [ ] T019 [US1] Implement browserLocalPersistence for cross-session persistence in services/firebase/auth.ts
+- [ ] T020 [US1] Add silent token refresh handling (FR-002a) in services/firebase/auth.ts
+- [ ] T021 [US1] Update login form component to use Firebase Auth in components/LandingPage.tsx
+- [ ] T022 [US1] Add auth error handling with user-friendly messages (invalid credentials, inactive account)
+- [ ] T023 [US1] Implement user lookup from Firestore after auth to verify active status
+- [ ] T024 [US1] Update App.tsx to show loading state during auth check
+- [ ] T025 [US1] Deploy firestore.rules security rules for users collection
+
+**Checkpoint**: Staff can log in, sessions persist, logout works - US1 complete
+
+---
+
+## Phase 4: User Story 2 - Core Data Persistence (Priority: P2)
+
+**Goal**: All clinic data persists in Firestore instead of localStorage with full CRUD operations
+
+**Independent Test**: Create invoice, refresh page, verify data persists; add doctor, logout/login, verify doctor exists
+
+### Implementation for User Story 2
+
+- [ ] T026 [P] [US2] Implement Clinic document read/write operations in services/firebase/firestore.ts
+- [ ] T027 [P] [US2] Implement Doctor CRUD operations in services/firebase/firestore.ts
+- [ ] T028 [P] [US2] Implement Service CRUD operations in services/firebase/firestore.ts
+- [ ] T029 [P] [US2] Implement Invoice CRUD operations in services/firebase/firestore.ts
+- [ ] T030 [P] [US2] Implement Expense CRUD operations in services/firebase/firestore.ts
+- [ ] T031 [P] [US2] Implement DoctorPayment CRUD operations in services/firebase/firestore.ts
+- [ ] T032 [US2] Implement balance calculation (cash/bank) on financial transactions in services/firebase/firestore.ts
+- [ ] T033 [US2] Create useClinicData hook for loading clinic data in services/firebase/hooks.ts
+- [ ] T034 [US2] Update ClinicContext to use Firestore operations instead of localStorage in contexts/ClinicContext.tsx
+- [ ] T035 [US2] Update Dashboard.tsx to read from ClinicContext (Firestore-backed)
+- [ ] T036 [US2] Update Doctors.tsx to use Firestore CRUD via ClinicContext
+- [ ] T037 [US2] Update Services.tsx to use Firestore CRUD via ClinicContext
+- [ ] T038 [US2] Update Invoices.tsx to use Firestore CRUD via ClinicContext
+- [ ] T039 [US2] Update Expenses.tsx to use Firestore CRUD via ClinicContext
+- [ ] T040 [US2] Update DailyAccounts.tsx to read from ClinicContext (Firestore-backed)
+- [ ] T041 [US2] Update SettingsTab.tsx to use Firestore for clinic settings
+- [ ] T042 [US2] Update UserManagement.tsx to use Firestore for user data
+- [ ] T043 [US2] Add data validation before Firestore writes (FR-010)
+- [ ] T044 [US2] Deploy firestore.rules for all entity collections
+
+**Checkpoint**: All CRUD operations work with Firestore, data persists - US2 complete
+
+---
+
+## Phase 5: User Story 3 - Real-Time Queue Synchronization (Priority: P3)
+
+**Goal**: Patient queue updates instantly across all connected devices without page refresh
+
+**Independent Test**: Open queue in two browser tabs, add patient in one, verify appears in other within 2 seconds
+
+### Implementation for User Story 3
+
+- [ ] T045 [US3] Implement QueueItem CRUD operations in services/firebase/firestore.ts
+- [ ] T046 [US3] Create useQueueListener hook with onSnapshot for real-time sync in services/firebase/hooks.ts
+- [ ] T047 [US3] Implement queue ordering logic (status + order field) in services/firebase/firestore.ts
+- [ ] T048 [US3] Implement optimistic UI updates for queue operations in services/firebase/firestore.ts
+- [ ] T049 [US3] Implement queue status transitions (WAITING -> IN_PROGRESS -> COMPLETED) in services/firebase/firestore.ts
+- [ ] T050 [US3] Update QueueManager.tsx to use real-time listener hook
+- [ ] T051 [US3] Add drag-and-drop queue reordering with debounced Firestore writes in QueueManager.tsx
+- [ ] T052 [US3] Implement priority change with immediate sync (NORMAL/URGENT/EMERGENCY)
+- [ ] T053 [US3] Add cleanup for real-time listener on component unmount in QueueManager.tsx
+- [ ] T054 [US3] Deploy firestore.rules for queue collection with staff access
+
+**Checkpoint**: Queue syncs in real-time across devices - US3 complete
+
+---
+
+## Phase 6: User Story 4 - Multi-Clinic Tenancy (Priority: P4)
+
+**Goal**: Multiple clinics operate independently with complete data isolation
+
+**Independent Test**: Create two clinics, add data to each, verify Clinic A staff cannot see Clinic B data
+
+### Implementation for User Story 4
+
+- [ ] T055 [US4] Update all Firestore paths to use tenant-prefixed format (/clinics/{clinicId}/...)
+- [ ] T056 [US4] Implement clinicId extraction from user custom claims in services/firebase/auth.ts
+- [ ] T057 [US4] Update ClinicContext to scope all queries to authenticated user's clinicId
+- [ ] T058 [US4] Update all CRUD operations to include clinicId in document paths
+- [ ] T059 [US4] Add clinic-specific settings loading (currency, language) in ClinicContext
+- [ ] T060 [US4] Verify security rules enforce tenant isolation with belongsToClinic helper
+- [ ] T061 [US4] Update firestore.rules to validate clinicId claim matches document path
+
+**Checkpoint**: Data is isolated between clinics - US4 complete
+
+---
+
+## Phase 7: User Story 5 - Role-Based Access Enforcement (Priority: P5)
+
+**Goal**: Firestore security rules enforce role permissions (Admin vs Receptionist) at database level
+
+**Independent Test**: Login as Receptionist, attempt to create service via direct API call, verify rejected
+
+### Implementation for User Story 5
+
+- [ ] T062 [US5] Update firestore.rules - doctors collection: read=staff, write=admin
+- [ ] T063 [US5] Update firestore.rules - services collection: read=staff, write=admin
+- [ ] T064 [US5] Update firestore.rules - users collection: read=staff, write=admin
+- [ ] T065 [US5] Update firestore.rules - doctorPayments collection: read=staff, write=admin
+- [ ] T066 [US5] Update firestore.rules - clinic document: read=staff, write=admin
+- [ ] T067 [US5] Update firestore.rules - queue/invoices/expenses: read+write=staff
+- [ ] T068 [US5] Add role validation to UI components (hide admin-only actions from receptionist)
+- [ ] T069 [US5] Add error handling for permission-denied errors from Firestore
+- [ ] T070 [US5] Deploy and test complete firestore.rules with role-based access
+
+**Checkpoint**: Security rules enforce roles at database level - US5 complete
+
+---
+
+## Phase 8: Polish & Cross-Cutting Concerns
+
+**Purpose**: Improvements that affect multiple user stories
+
+- [ ] T071 [P] Enable Firestore offline persistence with enableMultiTabIndexedDbPersistence
+- [ ] T072 [P] Add network connectivity detection and offline indicator in App.tsx
+- [ ] T073 Create seed data script for development/testing in scripts/seed-data.ts
+- [ ] T074 Implement data migration utility from localStorage to Firestore
+- [ ] T075 [P] Add authentication event logging (login, logout, failed attempts) per FR-012
+- [ ] T076 Remove localStorage fallback code from components after migration verified
+- [ ] T077 Run quickstart.md validation - verify all setup steps work
+- [ ] T078 Performance audit - verify login <3s, queue sync <2s, CRUD <1s per spec
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: No dependencies - can start immediately
+- **Foundational (Phase 2)**: Depends on Setup completion - BLOCKS all user stories
+- **User Stories (Phase 3-7)**: All depend on Foundational phase completion
+  - US1 (Auth) should complete before US2 (Data) starts
+  - US2 (Data) should complete before US3 (Queue) starts
+  - US3 (Queue) can proceed after US2
+  - US4 (Tenancy) can proceed after US2
+  - US5 (Roles) can proceed after US1
+- **Polish (Phase 8)**: Depends on all user stories being complete
+
+### User Story Dependencies
+
+- **User Story 1 (P1)**: Can start after Foundational - No dependencies on other stories - MVP authentication
+- **User Story 2 (P2)**: Depends on US1 for auth context - Core data operations
+- **User Story 3 (P3)**: Depends on US2 for base Firestore ops - Real-time queue sync
+- **User Story 4 (P4)**: Depends on US2 - Multi-tenancy isolation
+- **User Story 5 (P5)**: Depends on US1 for role claims - Security enforcement
+
+### Within Each User Story
+
+- Context/hooks before component updates
+- Core operations before UI integration
+- Error handling after happy path
+- Security rules deployment after implementation
+
+### Parallel Opportunities
+
+- T003 & T004 (Setup): Different files, no dependencies
+- T010 (hooks) can run parallel within Phase 2
+- T026-T031 (US2): All CRUD services for different entities
+- T071 & T072 (Polish): Independent features
+
+---
+
+## Parallel Example: User Story 2 (Data Persistence)
+
+```bash
+# Launch all entity CRUD implementations together:
+Task: "Implement Clinic document read/write operations in services/firebase/firestore.ts"
+Task: "Implement Doctor CRUD operations in services/firebase/firestore.ts"
+Task: "Implement Service CRUD operations in services/firebase/firestore.ts"
+Task: "Implement Invoice CRUD operations in services/firebase/firestore.ts"
+Task: "Implement Expense CRUD operations in services/firebase/firestore.ts"
+Task: "Implement DoctorPayment CRUD operations in services/firebase/firestore.ts"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First (User Story 1 Only)
+
+1. Complete Phase 1: Setup (T001-T007)
+2. Complete Phase 2: Foundational (T008-T014)
+3. Complete Phase 3: User Story 1 - Staff Authentication (T015-T025)
+4. **STOP and VALIDATE**: Test login/logout/session persistence
+5. Deploy/demo if ready - users can authenticate securely
+
+### Incremental Delivery
+
+1. Setup + Foundational -> Foundation ready
+2. Add User Story 1 (Auth) -> Test -> Deploy (MVP!)
+3. Add User Story 2 (Data) -> Test -> Deploy (data persists)
+4. Add User Story 3 (Queue) -> Test -> Deploy (real-time sync)
+5. Add User Story 4 (Tenancy) -> Test -> Deploy (multi-clinic)
+6. Add User Story 5 (Roles) -> Test -> Deploy (secure)
+7. Polish phase -> Final release
+
+### Key Validation Points
+
+- After US1: Can staff login and maintain sessions?
+- After US2: Does data persist after page refresh?
+- After US3: Do queue updates sync across tabs/devices?
+- After US4: Is data isolated between clinics?
+- After US5: Are unauthorized actions blocked?
+
+---
+
+## Notes
+
+- [P] tasks = different files, no dependencies within phase
+- [Story] label maps task to specific user story for traceability
+- Each user story should be independently completable and testable
+- Commit after each task or logical group
+- Stop at any checkpoint to validate story independently
+- Security rules (firestore.rules) should be deployed incrementally as features are added

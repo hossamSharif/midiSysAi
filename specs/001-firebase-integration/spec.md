@@ -5,6 +5,24 @@
 **Status**: Draft
 **Input**: User description: "Connect React Vite clinic management SaaS frontend to Firebase for authentication, database, and real-time sync to make the app fully functional"
 
+## Clarifications
+
+### Session 2026-01-12
+
+- Q: When a user's authentication session expires while actively using the app, how should the system handle ongoing unsaved form data? → A: Silent token refresh with no interruption (user continues working seamlessly)
+- Q: What status lifecycle should Invoices follow? → A: Single status only (all invoices are immediately final upon creation)
+- Q: What Firebase pricing tier and quota constraints should the implementation target? → A: Blaze (Pay-as-you-go) from the start, no free tier constraints
+- Q: What is the expected maximum data volume per clinic for pagination and query optimization? → A: Small scale (<1K records per entity); simple queries, no pagination needed
+- Q: What is explicitly OUT of scope for this Firebase integration? → A: Exclude patient portal, reporting/analytics dashboards, and push notifications
+
+## Out of Scope
+
+The following features are explicitly excluded from this Firebase integration:
+
+- **Patient Portal**: No patient-facing login, appointment booking, or patient self-service features
+- **Reporting/Analytics Dashboards**: No advanced analytics, charts, or business intelligence features beyond existing daily accounts view
+- **Push Notifications**: No Firebase Cloud Messaging, email notifications, or SMS alerts
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Staff Authentication (Priority: P1)
@@ -113,11 +131,11 @@ Access control must be enforced at the database level, not just the UI. Administ
 
 ### Edge Cases
 
-- What happens when a user's session token expires while they're actively using the app? The system should prompt re-authentication without losing unsaved work.
+- What happens when a user's session token expires while they're actively using the app? Firebase Auth silently refreshes the token in the background; user continues working without interruption or awareness of the refresh.
 - How does the system handle network disconnection during a data write operation? Operations should be queued and retried when connectivity returns.
 - What happens if two users edit the same invoice simultaneously? Last-write-wins with conflict detection notification to users.
 - How are orphaned records handled (e.g., invoice referencing a deleted doctor)? Soft-delete pattern with referential integrity checks.
-- What happens when the Firebase quota is exceeded? Graceful degradation with clear user feedback.
+- What happens when Firebase costs spike unexpectedly? Implementation targets Blaze (pay-as-you-go) tier; budget monitoring is recommended but not enforced at application level.
 
 ## Requirements *(mandatory)*
 
@@ -125,6 +143,7 @@ Access control must be enforced at the database level, not just the UI. Administ
 
 - **FR-001**: System MUST authenticate users via Firebase Authentication using email/password provider
 - **FR-002**: System MUST persist all user sessions and automatically restore them on app reload
+- **FR-002a**: System MUST silently refresh authentication tokens before expiry without user interruption or data loss
 - **FR-003**: System MUST store all clinic data in Firebase Firestore database
 - **FR-004**: System MUST enforce data isolation between different clinic tenants
 - **FR-005**: System MUST provide real-time synchronization for queue data across all connected clients
@@ -137,7 +156,7 @@ Access control must be enforced at the database level, not just the UI. Administ
 - **FR-012**: System MUST log all authentication events (login, logout, failed attempts)
 - **FR-013**: System MUST encrypt sensitive data fields in transit and at rest
 - **FR-014**: System MUST provide error handling with user-friendly messages for all database operations
-- **FR-015**: System MUST support pagination for large data sets (invoices, expenses history)
+- **FR-015**: System MAY implement simple pagination if lists exceed display limits; small-scale data volume (<1K records per entity) assumed
 
 ### Key Entities
 
@@ -146,7 +165,7 @@ Access control must be enforced at the database level, not just the UI. Administ
 - **QueueItem**: Patient in the waiting queue; attributes: id, clinicId, patientName, patientPhone, doctorId, status (WAITING/IN_PROGRESS/COMPLETED/CANCELLED), priority (NORMAL/URGENT/EMERGENCY), timestamps
 - **Service**: Medical service offered by clinic; attributes: id, clinicId, name, description, price, optional linked doctorId
 - **Doctor**: Medical professional with commission tracking; attributes: id, clinicId, name, specialization, commissionRate, totalEarned, totalPaid
-- **Invoice**: Financial record for patient visit; attributes: id, clinicId, patientName, services array (with per-service discounts and doctor attribution), totals, payment method, status, timestamps
+- **Invoice**: Financial record for patient visit; attributes: id, clinicId, patientName, services array (with per-service discounts and doctor attribution), totals, payment method, timestamps; invoices are immediately final upon creation (no draft/pending workflow)
 - **Expense**: Operational expense with approval workflow; attributes: id, clinicId, description, amount, category, approval status, payment method, timestamps
 - **DoctorPayment**: Payout record to doctor; attributes: id, clinicId, doctorId, amount, payment method, optional linked invoiceId
 - **ExpenseCategory**: User-defined expense categories per clinic
