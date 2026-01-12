@@ -82,12 +82,18 @@ const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [viewInvoice, setViewInvoice] = useState<Invoice | null>(null);
   const [state, setState] = useState<ClinicState>(() => {
-    const saved = localStorage.getItem('clinic_data');
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (!parsed.expenseCategories) parsed.expenseCategories = INITIAL_STATE.expenseCategories;
-      if (!parsed.queue) parsed.queue = INITIAL_STATE.queue;
-      return parsed;
+    try {
+      const saved = localStorage.getItem('clinic_data');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (!parsed.expenseCategories) parsed.expenseCategories = INITIAL_STATE.expenseCategories;
+        if (!parsed.queue) parsed.queue = INITIAL_STATE.queue;
+        return parsed;
+      }
+    } catch (error) {
+      // localStorage data corrupted, clear it and start fresh
+      console.error('Failed to parse clinic data from localStorage:', error);
+      localStorage.removeItem('clinic_data');
     }
     return INITIAL_STATE;
   });

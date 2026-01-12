@@ -11,6 +11,18 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
+// Validate required config in development
+if (import.meta.env.DEV) {
+  const requiredKeys = ['apiKey', 'authDomain', 'projectId'] as const;
+  const missingKeys = requiredKeys.filter(key => !firebaseConfig[key]);
+  if (missingKeys.length > 0) {
+    console.warn(
+      `Firebase config missing required keys: ${missingKeys.join(', ')}. ` +
+      'Check your .env.local file has VITE_FIREBASE_* variables set.'
+    );
+  }
+}
+
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 
