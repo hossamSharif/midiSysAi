@@ -106,7 +106,7 @@ describe('Firestore Service', () => {
         { id: 'doc-2', data: () => ({ name: 'Doctor B' }) },
       ];
       mockGetDocs.mockResolvedValueOnce({
-        forEach: (callback: Function) => mockDocs.forEach(callback),
+        forEach: (callback: (doc: typeof mockDocs[0]) => void) => mockDocs.forEach(callback),
       } as any);
 
       const { getDocuments } = await import('../../services/firebase/firestore');

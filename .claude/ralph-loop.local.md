@@ -105,3 +105,10 @@ Review and improve feature 001-firebase-integration using rotating persona revie
 - Improvement: Created NetworkStatus component with online/offline detection
 - Commit: d5b23ce [Frontend Designer] Add NetworkStatus component for offline indicator
 - Supports: FR-011 (offline capability), bilingual, RTL-compatible
+
+### Iteration 15 - QA Engineer (15 % 6 = 3)
+- Reviewed test coverage for Firebase services
+- Found: No tests for Firestore service (services/firebase/firestore.ts)
+- Improvement: Added 12 tests covering CRUD, real-time listeners, error handling
+- Commit: 2ca1515 [QA Engineer] Add Firestore service tests (12 new tests)
+- Status: 24 tests passing (config: 3, auth: 9, firestore: 12)
