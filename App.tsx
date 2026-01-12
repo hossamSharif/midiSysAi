@@ -307,9 +307,10 @@ const App: React.FC = () => {
                 <p className="text-xs text-slate-500 truncate capitalize">{user?.role.toLowerCase()}</p>
               </div>
             </div>
-            <button 
+            <button
               onClick={handleLogout}
               className="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-red-500 hover:bg-red-50 transition-colors"
+              aria-label={t('logout')}
             >
               <LogOut size={18} />
               {t('logout')}
@@ -320,9 +321,10 @@ const App: React.FC = () => {
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <header className="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-4 lg:px-8 shrink-0">
-          <button 
+          <button
             className="lg:hidden p-2 text-slate-600"
             onClick={() => setIsSidebarOpen(true)}
+            aria-label={isRTL ? "فتح القائمة" : "Open menu"}
           >
             <Menu size={24} />
           </button>
