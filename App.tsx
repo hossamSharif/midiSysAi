@@ -76,6 +76,8 @@ const INITIAL_STATE: ClinicState = {
 const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [showLogin, setShowLogin] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [viewInvoice, setViewInvoice] = useState<Invoice | null>(null);
   const [state, setState] = useState<ClinicState>(() => {
@@ -102,18 +104,26 @@ const App: React.FC = () => {
     document.documentElement.lang = state.settings.language;
   }, [state, isRTL]);
 
-  const handleLogin = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setLoginError(null);
+    setIsLoggingIn(true);
+
     const email = (e.currentTarget.elements.namedItem('email') as HTMLInputElement).value;
     const password = (e.currentTarget.elements.namedItem('password') as HTMLInputElement).value;
-    
+
+    // Simulate async for future Firebase integration
+    await new Promise(resolve => setTimeout(resolve, 300));
+
     const foundUser = state.users.find(u => u.email === email && u.active);
     if (foundUser && foundUser.password === password) {
       setUser(foundUser);
       setShowLogin(false);
+      setLoginError(null);
     } else {
-      alert(isRTL ? "بيانات غير صحيحة أو حساب غير نشط" : "Invalid credentials or inactive account.");
+      setLoginError(isRTL ? "بيانات غير صحيحة أو حساب غير نشط" : "Invalid credentials or inactive account.");
     }
+    setIsLoggingIn(false);
   };
 
   const handleLogout = () => {
@@ -153,31 +163,50 @@ const App: React.FC = () => {
             <p className="text-slate-500 font-medium">{isRTL ? "سجل دخولك إلى لوحة التحكم" : "Sign in to your dashboard"}</p>
           </div>
           <form onSubmit={handleLogin} className="space-y-4">
+            {loginError && (
+              <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm" role="alert">
+                <AlertCircle size={18} className="shrink-0" />
+                <span>{loginError}</span>
+              </div>
+            )}
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-1.5">{t('email')}</label>
-              <input 
+              <label htmlFor="email" className="block text-sm font-bold text-slate-700 mb-1.5">{t('email')}</label>
+              <input
+                id="email"
                 name="email"
-                type="email" 
+                type="email"
                 defaultValue="admin@clinic.com"
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                required 
+                required
+                disabled={isLoggingIn}
+                aria-describedby={loginError ? "login-error" : undefined}
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-1.5">{t('password')}</label>
-              <input 
+              <label htmlFor="password" className="block text-sm font-bold text-slate-700 mb-1.5">{t('password')}</label>
+              <input
+                id="password"
                 name="password"
-                type="password" 
+                type="password"
                 defaultValue="password"
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                required 
+                required
+                disabled={isLoggingIn}
               />
             </div>
-            <button 
+            <button
               type="submit"
-              className="w-full bg-blue-600 text-white py-4 rounded-xl font-black hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 mt-2"
+              disabled={isLoggingIn}
+              className="w-full bg-blue-600 text-white py-4 rounded-xl font-black hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 mt-2 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
-              {t('sign_in')}
+              {isLoggingIn ? (
+                <>
+                  <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                  {isRTL ? "جاري التحميل..." : "Signing in..."}
+                </>
+              ) : (
+                t('sign_in')
+              )}
             </button>
           </form>
         </div>
