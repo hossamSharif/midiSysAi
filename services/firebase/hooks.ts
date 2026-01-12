@@ -4,7 +4,7 @@
  * FR-006: Real-time listeners for queue collection
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   getDocuments,
   getDocument,
@@ -29,9 +29,16 @@ export function useCollection<T>(
   const [data, setData] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<AppError | null>(null);
+  const constraintsRef = useRef(constraints);
+
+  // Update ref when constraints change (shallow comparison)
+  if (JSON.stringify(constraints) !== JSON.stringify(constraintsRef.current)) {
+    constraintsRef.current = constraints;
+  }
 
   const fetch = useCallback(async () => {
     if (!clinicId) {
+      setData([]); // Clear data when no clinicId
       setLoading(false);
       return;
     }
@@ -39,7 +46,7 @@ export function useCollection<T>(
     setLoading(true);
     setError(null);
 
-    const result = await getDocuments<T>(clinicId, collectionName, constraints);
+    const result = await getDocuments<T>(clinicId, collectionName, constraintsRef.current);
 
     if (result.success && result.data) {
       setData(result.data);
@@ -48,11 +55,19 @@ export function useCollection<T>(
     }
 
     setLoading(false);
-  }, [clinicId, collectionName, JSON.stringify(constraints)]);
+  }, [clinicId, collectionName]);
 
   useEffect(() => {
     fetch();
   }, [fetch]);
+
+  // Clear data when clinicId changes (user logout/login)
+  useEffect(() => {
+    if (!clinicId) {
+      setData([]);
+      setError(null);
+    }
+  }, [clinicId]);
 
   return { data, loading, error, refetch: fetch };
 }
