@@ -164,7 +164,10 @@ export const translations = {
     account_disabled: "This account has been disabled.",
     too_many_attempts: "Too many failed attempts. Please try again later.",
     password_reset: "Reset Password",
-    forgot_password: "Forgot your password?"
+    forgot_password: "Forgot your password?",
+    offline: "You are offline",
+    reconnecting: "Reconnecting...",
+    back_online: "Back online"
   },
   ar: {
     dashboard: "لوحة التحكم",
@@ -330,6 +333,9 @@ export const translations = {
     account_disabled: "تم تعطيل هذا الحساب.",
     too_many_attempts: "محاولات فاشلة كثيرة جداً. يرجى المحاولة لاحقاً.",
     password_reset: "إعادة تعيين كلمة المرور",
-    forgot_password: "نسيت كلمة المرور؟"
+    forgot_password: "نسيت كلمة المرور؟",
+    offline: "أنت غير متصل بالإنترنت",
+    reconnecting: "جاري إعادة الاتصال...",
+    back_online: "عدت للاتصال"
   }
 };

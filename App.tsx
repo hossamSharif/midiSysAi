@@ -44,6 +44,7 @@ import SettingsTab from './components/SettingsTab';
 import LandingPage from './components/LandingPage';
 import QueueManager from './components/QueueManager';
 import DailyAccounts from './components/DailyAccounts';
+import NetworkStatus from './components/NetworkStatus';
 import { translations } from './translations';
 
 const INITIAL_STATE: ClinicState = {
@@ -361,11 +362,13 @@ const App: React.FC = () => {
       </div>
 
       {isSidebarOpen && (
-        <div 
+        <div
           className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden backdrop-blur-sm"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
+
+      <NetworkStatus t={t as (key: string) => string} isRTL={isRTL} />
     </div>
   );
 };

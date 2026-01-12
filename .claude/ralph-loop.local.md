@@ -91,3 +91,10 @@ Review and improve feature 001-firebase-integration using rotating persona revie
 - Improvement: Added try-catch to onAuthChange, graceful fallback to basic user info
 - Commit: 1474fd5 [Code Reviewer] Add try-catch to onAuthChange for token fetch resilience
 - Status: Build passes, 12 tests passing
+
+### Iteration 13 - System Architect (13 % 6 = 1)
+- Reviewed architecture and missing infrastructure
+- Found: T009 (Firestore CRUD service) missing, blocking US2 (Data Persistence)
+- Improvement: Created services/firebase/firestore.ts with full CRUD operations
+- Commit: ea3115d [System Architect] Create Firestore CRUD service (T009)
+- Progress: Phase 2 now 4/7 complete (T008, T009, T011, T013)
