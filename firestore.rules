@@ -1,0 +1,81 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions for authorization
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function belongsToClinic(clinicId) {
+      return isAuthenticated() &&
+             request.auth.token.clinicId == clinicId;
+    }
+
+    function isAdmin(clinicId) {
+      return belongsToClinic(clinicId) &&
+             request.auth.token.role == 'ADMIN';
+    }
+
+    function isStaff(clinicId) {
+      return belongsToClinic(clinicId) &&
+             request.auth.token.role in ['ADMIN', 'RECEPTIONIST'];
+    }
+
+    // Clinic document - contains settings and balances
+    match /clinics/{clinicId} {
+      allow read: if belongsToClinic(clinicId);
+      allow write: if isAdmin(clinicId);
+
+      // Users collection - staff members
+      match /users/{userId} {
+        allow read: if belongsToClinic(clinicId);
+        allow write: if isAdmin(clinicId);
+      }
+
+      // Queue collection - real-time patient queue
+      match /queue/{queueId} {
+        allow read, write: if isStaff(clinicId);
+      }
+
+      // Invoices collection - financial records
+      match /invoices/{invoiceId} {
+        allow read, write: if isStaff(clinicId);
+      }
+
+      // Doctors collection - medical staff
+      match /doctors/{doctorId} {
+        allow read: if isStaff(clinicId);
+        allow write: if isAdmin(clinicId);
+      }
+
+      // Services collection - offered services
+      match /services/{serviceId} {
+        allow read: if isStaff(clinicId);
+        allow write: if isAdmin(clinicId);
+      }
+
+      // Expenses collection - operational expenses
+      match /expenses/{expenseId} {
+        allow read, write: if isStaff(clinicId);
+      }
+
+      // Doctor payments collection - commission payouts
+      match /doctorPayments/{paymentId} {
+        allow read: if isStaff(clinicId);
+        allow write: if isAdmin(clinicId);
+      }
+
+      // Expense categories collection
+      match /expenseCategories/{categoryId} {
+        allow read: if isStaff(clinicId);
+        allow write: if isAdmin(clinicId);
+      }
+    }
+
+    // Deny all other access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
