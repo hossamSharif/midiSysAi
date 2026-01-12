@@ -152,7 +152,19 @@ export const translations = {
     cash_balance: "Cash Balance",
     bank_balance: "Bank Balance",
     opening_balance: "Opening Balance",
-    closing_balance: "Closing Balance"
+    closing_balance: "Closing Balance",
+    // Auth & Firebase messages
+    signing_in: "Signing in...",
+    signing_out: "Signing out...",
+    loading: "Loading...",
+    session_expired: "Your session has expired. Please sign in again.",
+    network_error: "Network error. Please check your connection.",
+    auth_error: "Authentication failed. Please try again.",
+    invalid_credentials: "Invalid email or password.",
+    account_disabled: "This account has been disabled.",
+    too_many_attempts: "Too many failed attempts. Please try again later.",
+    password_reset: "Reset Password",
+    forgot_password: "Forgot your password?"
   },
   ar: {
     dashboard: "لوحة التحكم",
@@ -306,6 +318,18 @@ export const translations = {
     cash_balance: "رصيد النقدي",
     bank_balance: "رصيد البنك",
     opening_balance: "الرصيد الافتتاحي",
-    closing_balance: "الرصيد الختامي"
+    closing_balance: "الرصيد الختامي",
+    // Auth & Firebase messages
+    signing_in: "جاري تسجيل الدخول...",
+    signing_out: "جاري تسجيل الخروج...",
+    loading: "جاري التحميل...",
+    session_expired: "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى.",
+    network_error: "خطأ في الشبكة. يرجى التحقق من الاتصال.",
+    auth_error: "فشل المصادقة. يرجى المحاولة مرة أخرى.",
+    invalid_credentials: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+    account_disabled: "تم تعطيل هذا الحساب.",
+    too_many_attempts: "محاولات فاشلة كثيرة جداً. يرجى المحاولة لاحقاً.",
+    password_reset: "إعادة تعيين كلمة المرور",
+    forgot_password: "نسيت كلمة المرور؟"
   }
 };
