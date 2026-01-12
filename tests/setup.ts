@@ -12,6 +12,8 @@ vi.mock('firebase/auth', () => ({
   signInWithEmailAndPassword: vi.fn(),
   signOut: vi.fn(),
   onAuthStateChanged: vi.fn(),
+  setPersistence: vi.fn(),
+  browserLocalPersistence: 'LOCAL',
 }));
 
 vi.mock('firebase/firestore', () => ({
