@@ -126,3 +126,10 @@ Review and improve feature 001-firebase-integration using rotating persona revie
 - Improvement: Created contexts/ClinicContext.tsx with CRUD operations and real-time queue
 - Commit: 037657c [Business Analyst] Create ClinicContext provider (T012)
 - Progress: Phase 2 now 6/7 complete (T008-T013), only T014 remaining
+
+### Iteration 18 - Code Reviewer (18 % 6 = 0)
+- Reviewed hooks and contexts for security and edge cases
+- Found: useCollection doesn't clear data on logout, potential data leak
+- Improvement: Added data/error clearing when clinicId becomes undefined
+- Commit: 475b379 [Code Reviewer] Fix useCollection to clear data on logout
+- Security: Prevents data from previous session being visible after re-login
