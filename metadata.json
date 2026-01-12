@@ -1,0 +1,7 @@
+{
+  "name": "Medisys SaaS Clinic Management",
+  "description": "A comprehensive clinic management system for invoicing, doctor commissions, expense tracking, and advanced financial analytics.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}

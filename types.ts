@@ -1,0 +1,121 @@
+
+export enum UserRole {
+  ADMIN = 'ADMIN',
+  RECEPTIONIST = 'RECEPTIONIST'
+}
+
+export enum QueueStatus {
+  WAITING = 'WAITING',
+  IN_PROGRESS = 'IN_PROGRESS',
+  COMPLETED = 'COMPLETED',
+  CANCELLED = 'CANCELLED'
+}
+
+export enum PriorityLevel {
+  NORMAL = 'NORMAL',
+  URGENT = 'URGENT',
+  EMERGENCY = 'EMERGENCY'
+}
+
+export interface QueueItem {
+  id: string;
+  patientName: string;
+  patientPhone: string;
+  doctorId: string;
+  doctorName: string;
+  status: QueueStatus;
+  priority: PriorityLevel;
+  checkInTime: number;
+  startTime?: number;
+  endTime?: number;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  active: boolean;
+  password?: string;
+}
+
+export interface Service {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  doctorId?: string; 
+}
+
+export interface Doctor {
+  id: string;
+  name: string;
+  specialization: string;
+  commissionRate: number; 
+  totalEarned: number;
+  totalPaid: number;
+}
+
+export interface Invoice {
+  id: string;
+  patientName: string;
+  patientPhone: string;
+  doctorId: string; 
+  doctorName: string;
+  services: {
+    serviceId: string;
+    serviceName: string;
+    price: number;
+    discount: number;
+    doctorId?: string; 
+  }[];
+  totalAmount: number;
+  discountTotal: number;
+  netAmount: number;
+  paymentMethod: 'CASH' | 'BANK';
+  status: 'PAID' | 'UNPAID';
+  comments: string;
+  createdAt: number;
+  receptionistId: string;
+}
+
+export interface Expense {
+  id: string;
+  description: string;
+  amount: number;
+  category: string;
+  date: number;
+  approved: boolean;
+  addedBy: string;
+  paymentMethod: 'CASH' | 'BANK';
+}
+
+export interface DoctorPayment {
+  id: string;
+  doctorId: string;
+  amount: number;
+  date: number;
+  paymentMethod: 'CASH' | 'BANK';
+  note: string;
+  invoiceId?: string;
+}
+
+export interface ClinicSettings {
+  language: 'en' | 'ar';
+  currency: string;
+  currencySymbol: string;
+}
+
+export interface ClinicState {
+  users: User[];
+  services: Service[];
+  doctors: Doctor[];
+  invoices: Invoice[];
+  expenses: Expense[];
+  doctorPayments: DoctorPayment[];
+  queue: QueueItem[];
+  expenseCategories: string[];
+  balanceCash: number;
+  balanceBank: number;
+  settings: ClinicSettings;
+}

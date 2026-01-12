@@ -1,0 +1,145 @@
+
+import React, { useState } from 'react';
+import { Plus, Trash2, Activity, X, Stethoscope } from 'lucide-react';
+import { ClinicState, Service } from '../types';
+
+const Services: React.FC<{ state: ClinicState; setState: any; user: any; t: (key: any) => string }> = ({ state, setState, user, t }) => {
+  const [showModal, setShowModal] = useState(false);
+  const [newService, setNewService] = useState<Partial<Service>>({ name: '', description: '', price: 0, doctorId: '' });
+
+  const isRTL = state.settings.language === 'ar';
+
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    const service = { 
+      id: `SRV-${Date.now()}`, 
+      ...newService,
+      doctorId: newService.doctorId || undefined
+    };
+    setState((prev: any) => ({ ...prev, services: [...prev.services, service] }));
+    setShowModal(false);
+    setNewService({ name: '', description: '', price: 0, doctorId: '' });
+  };
+
+  const handleDelete = (id: string) => {
+    if (confirm(isRTL ? "هل أنت متأكد من حذف هذه الخدمة؟" : "Are you sure you want to delete this service?")) {
+      setState((prev: any) => ({
+        ...prev,
+        services: prev.services.filter((s: any) => s.id !== id)
+      }));
+    }
+  };
+
+  const getDoctorName = (id?: string) => {
+    if (!id) return null;
+    return state.doctors.find(d => d.id === id)?.name;
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-xl font-bold text-slate-800">{t('services')}</h2>
+        <button 
+          onClick={() => setShowModal(true)} 
+          className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all"
+        >
+          <Plus size={20} /> {t('new_service')}
+        </button>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {state.services.map(s => (
+          <div key={s.id} className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm relative group hover:shadow-md transition-all">
+            <div className="flex items-start gap-4">
+              <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center shrink-0">
+                <Activity size={20} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="font-bold text-slate-800 truncate">{s.name}</h3>
+                <p className="text-sm text-slate-500 mt-1 line-clamp-2">{s.description}</p>
+                
+                {s.doctorId && (
+                  <div className="mt-3 flex items-center gap-1.5 px-2 py-1 bg-slate-50 border border-slate-100 rounded-lg w-fit">
+                    <Stethoscope size={12} className="text-slate-400" />
+                    <span className="text-[10px] font-bold text-slate-600 truncate max-w-[120px]">
+                      {getDoctorName(s.doctorId)}
+                    </span>
+                  </div>
+                )}
+
+                <div className="flex items-baseline gap-1 mt-4">
+                  <span className="text-2xl font-black text-blue-600">{state.settings.currencySymbol}{s.price.toLocaleString()}</span>
+                </div>
+              </div>
+            </div>
+            <button 
+              onClick={() => handleDelete(s.id)}
+              className={`absolute top-4 ${isRTL ? 'left-4' : 'right-4'} opacity-0 group-hover:opacity-100 transition-opacity p-2 text-red-400 hover:bg-red-50 rounded-lg`}
+            >
+              <Trash2 size={18} />
+            </button>
+          </div>
+        ))}
+      </div>
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <form onSubmit={handleAdd} className="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl space-y-6" dir={isRTL ? 'rtl' : 'ltr'}>
+            <div className="flex justify-between items-center">
+              <h3 className="text-xl font-bold text-slate-800">{t('new_service')}</h3>
+              <button type="button" onClick={() => setShowModal(false)} className="text-slate-400"><X size={24} /></button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1">{isRTL ? 'اسم الخدمة' : 'Service Name'}</label>
+                <input 
+                  type="text" required 
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500" 
+                  value={newService.name}
+                  onChange={e=>setNewService({...newService, name: e.target.value})}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1">{t('price')}</label>
+                <input 
+                  type="number" required 
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500" 
+                  value={newService.price}
+                  onChange={e=>setNewService({...newService, price: Number(e.target.value)})}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1">{t('link_doctor')}</label>
+                <div className="relative">
+                  <Stethoscope className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={16} />
+                  <select 
+                    className={`w-full ${isRTL ? 'pr-11' : 'pl-11'} px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 appearance-none`}
+                    value={newService.doctorId}
+                    onChange={e=>setNewService({...newService, doctorId: e.target.value})}
+                  >
+                    <option value="">{t('shared_service')}</option>
+                    {state.doctors.map(d => (
+                      <option key={d.id} value={d.id}>{d.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1">{t('description')} (Optional)</label>
+                <textarea 
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 h-24" 
+                  value={newService.description}
+                  onChange={e=>setNewService({...newService, description: e.target.value})}
+                />
+              </div>
+            </div>
+            <div className="flex gap-3 pt-4">
+              <button type="button" onClick={() => setShowModal(false)} className="flex-1 py-4 font-bold text-slate-500 hover:bg-slate-50 rounded-2xl transition-all">{t('cancel')}</button>
+              <button type="submit" className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all">{t('save')}</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default Services;
