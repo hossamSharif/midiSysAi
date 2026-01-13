@@ -186,9 +186,10 @@ const App: React.FC = () => {
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4" dir={isRTL ? 'rtl' : 'ltr'}>
         <div className="bg-white p-8 rounded-3xl shadow-2xl w-full max-w-md border border-slate-100 relative overflow-hidden">
           <div className="absolute top-0 inset-x-0 h-1 bg-blue-600"></div>
-          <button 
+          <button
             onClick={() => setShowLogin(false)}
             className={`absolute top-6 ${isRTL ? 'left-6' : 'right-6'} text-slate-400 hover:text-slate-600 transition-colors`}
+            aria-label={isRTL ? 'رجوع' : 'Go back'}
           >
             <ArrowLeft size={24} className={isRTL ? 'rotate-180' : ''} aria-hidden="true" />
           </button>
