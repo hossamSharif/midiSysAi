@@ -150,4 +150,36 @@ describe('Firebase Auth Service', () => {
       expect(result.error).toBe('Authentication failed. Please try again.');
     });
   });
+
+  describe('getAuthErrorMessageArabic', () => {
+    it('should return Arabic message for invalid email', async () => {
+      const { getAuthErrorMessageArabic } = await import('../../services/firebase/auth');
+      const message = getAuthErrorMessageArabic('auth/invalid-email');
+      expect(message).toBe('صيغة البريد الإلكتروني غير صالحة.');
+    });
+
+    it('should return Arabic message for disabled account', async () => {
+      const { getAuthErrorMessageArabic } = await import('../../services/firebase/auth');
+      const message = getAuthErrorMessageArabic('auth/user-disabled');
+      expect(message).toBe('تم تعطيل هذا الحساب.');
+    });
+
+    it('should return Arabic message for invalid credentials', async () => {
+      const { getAuthErrorMessageArabic } = await import('../../services/firebase/auth');
+      const message = getAuthErrorMessageArabic('auth/invalid-credential');
+      expect(message).toBe('بيانات الاعتماد غير صالحة. يرجى التحقق من البريد الإلكتروني وكلمة المرور.');
+    });
+
+    it('should return Arabic message for network error', async () => {
+      const { getAuthErrorMessageArabic } = await import('../../services/firebase/auth');
+      const message = getAuthErrorMessageArabic('auth/network-request-failed');
+      expect(message).toBe('خطأ في الشبكة. يرجى التحقق من الاتصال.');
+    });
+
+    it('should return generic Arabic message for unknown errors', async () => {
+      const { getAuthErrorMessageArabic } = await import('../../services/firebase/auth');
+      const message = getAuthErrorMessageArabic('auth/unknown-error');
+      expect(message).toBe('فشل المصادقة. يرجى المحاولة مرة أخرى.');
+    });
+  });
 });
