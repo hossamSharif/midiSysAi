@@ -279,19 +279,20 @@ const App: React.FC = () => {
             <span className="text-xl font-bold text-slate-800 tracking-tight">Medisys</span>
           </div>
 
-          <nav className="flex-1 px-4 py-4 space-y-1">
+          <nav className="flex-1 px-4 py-4 space-y-1" aria-label={isRTL ? 'القائمة الرئيسية' : 'Main navigation'}>
             {filteredMenuItems.map((item) => (
               <button
                 key={item.id}
                 onClick={() => { setActiveTab(item.id); setIsSidebarOpen(false); }}
+                aria-current={activeTab === item.id ? 'page' : undefined}
                 className={`
                   w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all
-                  ${activeTab === item.id 
-                    ? 'bg-blue-50 text-blue-600 shadow-sm border border-blue-100' 
+                  ${activeTab === item.id
+                    ? 'bg-blue-50 text-blue-600 shadow-sm border border-blue-100'
                     : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'}
                 `}
               >
-                <item.icon size={20} className={isRTL ? 'ml-0 mr-0' : ''} />
+                <item.icon size={20} className={isRTL ? 'ml-0 mr-0' : ''} aria-hidden="true" />
                 {item.label}
               </button>
             ))}
