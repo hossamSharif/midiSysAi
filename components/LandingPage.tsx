@@ -34,7 +34,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, t, isRTL }) => 
       {/* Hero Section */}
       <section className="relative pt-40 pb-20 px-6 lg:px-12 max-w-7xl mx-auto text-center">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-blue-50 text-blue-600 rounded-full text-xs font-bold mb-8 animate-bounce">
-          <Activity size={14} />
+          <Activity size={14} aria-hidden="true" />
           New: Gemini AI Financial Insights
         </div>
         <h1 className="text-5xl lg:text-7xl font-black text-slate-900 leading-tight mb-8">
