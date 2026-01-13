@@ -475,10 +475,11 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('doctor')}</label>
+                  <label htmlFor="invoice-doctor" className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('doctor')}</label>
                   <div className="relative">
-                    <Stethoscope className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} />
-                    <select 
+                    <Stethoscope className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} aria-hidden="true" />
+                    <select
+                      id="invoice-doctor"
                       required
                       className={`w-full ${isRTL ? 'pr-12' : 'pl-12'} pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all appearance-none`}
                       value={editInvoice ? editInvoice.doctorId : newInvoice.doctorId}
