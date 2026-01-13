@@ -43,7 +43,7 @@ const Services: React.FC<{ state: ClinicState; setState: any; user: any; t: (key
           onClick={() => setShowModal(true)} 
           className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all"
         >
-          <Plus size={20} /> {t('new_service')}
+          <Plus size={20} aria-hidden="true" /> {t('new_service')}
         </button>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

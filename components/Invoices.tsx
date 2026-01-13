@@ -343,7 +343,7 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
           onClick={() => setShowModal(true)}
           className="w-full md:w-auto flex items-center justify-center gap-2 bg-blue-600 text-white px-6 py-2.5 rounded-xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all active:scale-95"
         >
-          <Plus size={20} />
+          <Plus size={20} aria-hidden="true" />
           {t('create_invoice')}
         </button>
       </div>
