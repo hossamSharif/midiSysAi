@@ -138,7 +138,7 @@ const Dashboard: React.FC<DashboardProps> = ({ state, user, t }) => {
                   <p className="text-sm font-semibold text-slate-800 truncate">{inv.patientName}</p>
                   <p className="text-xs text-slate-500">{new Date(inv.createdAt).toLocaleDateString()}</p>
                 </div>
-                <div className={`text-${isRTL ? 'left' : 'right'}`}>
+                <div className={isRTL ? 'text-left' : 'text-right'}>
                   <p className="text-sm font-bold text-slate-800">{state.settings.currencySymbol}{inv.netAmount.toLocaleString()}</p>
                 </div>
               </div>

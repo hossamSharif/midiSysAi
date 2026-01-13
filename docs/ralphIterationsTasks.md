@@ -4,15 +4,15 @@
 - **Feature:** `001-firebase-integration`
 - **Branch:** `git checkout 001-firebase-integration`
 
----PHASE 2 — COMPLETION CHECK
+---PHASE 3 — COMPLETION CHECK
 
-Read specs/001-cloud-storage-import/tasks.md
+Read specs/001-firebase-integration/tasks.md
 If any tasks unchecked (- [ ]), complete them first
 Mark completed tasks (- [x])
 
 
 
-## PHASE 3 — ROTATING PERSONA REVIEW
+## PHASE 4 — ROTATING PERSONA REVIEW
 
 *Cycle each iteration*
 
