@@ -105,17 +105,17 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, t, isRTL }) => 
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
           <div className="bg-white border-2 border-blue-600 rounded-3xl p-8 shadow-xl relative overflow-hidden">
-            <div className="absolute top-5 right-5 bg-blue-600 text-white px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">Popular</div>
+            <div className="absolute top-5 right-5 bg-blue-600 text-white px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">{t('popular')}</div>
             <h3 className="text-2xl font-bold mb-2">{t('plan_pro')}</h3>
             <div className="flex items-baseline gap-1 mb-6">
               <span className="text-4xl font-black">{t('plan_price_pro')}</span>
               <span className="text-slate-500 text-sm">{t('plan_per_month')}</span>
             </div>
             <ul className="space-y-4 mb-8">
-              <PricingItem text="Unlimited Invoices" />
-              <PricingItem text="Up to 10 Doctors" />
-              <PricingItem text="Basic AI Analytics" />
-              <PricingItem text="Multi-currency Support" />
+              <PricingItem text={t('unlimited_inv')} />
+              <PricingItem text={t('up_to_doctors')} />
+              <PricingItem text={t('basic_ai')} />
+              <PricingItem text={t('multi_currency')} />
             </ul>
             <button
               onClick={onLoginClick}
@@ -127,13 +127,13 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, t, isRTL }) => 
           <div className="bg-slate-900 text-white rounded-3xl p-8 shadow-xl">
             <h3 className="text-2xl font-bold mb-2">{t('plan_enterprise')}</h3>
             <div className="flex items-baseline gap-1 mb-6">
-              <span className="text-4xl font-black">Custom</span>
+              <span className="text-4xl font-black">{t('custom')}</span>
             </div>
             <ul className="space-y-4 mb-8 opacity-80">
-              <PricingItem text="Unlimited Everything" />
-              <PricingItem text="Dedicated Account Manager" />
-              <PricingItem text="Custom AI Training" />
-              <PricingItem text="Full API Access" />
+              <PricingItem text={t('unlimited_everything')} />
+              <PricingItem text={t('dedicated_mgr')} />
+              <PricingItem text={t('custom_ai')} />
+              <PricingItem text={t('api_access')} />
             </ul>
             <button className="w-full py-4 bg-white/10 text-white border border-white/20 rounded-2xl font-bold hover:bg-white/20 transition-all">
               {t('contact_sales')}
