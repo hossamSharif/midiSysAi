@@ -266,17 +266,19 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                     <h3 className="font-black text-xl text-slate-800 truncate leading-tight">{doctor.name}</h3>
                     {user.role === UserRole.ADMIN && (
                       <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button 
+                        <button
                           onClick={() => openEditDoctor(doctor)}
                           className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+                          aria-label={isRTL ? 'تعديل الطبيب' : 'Edit doctor'}
                         >
-                          <Edit2 size={14} />
+                          <Edit2 size={14} aria-hidden="true" />
                         </button>
-                        <button 
+                        <button
                           onClick={() => handleDeleteDoctor(doctor.id)}
                           className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                          aria-label={isRTL ? 'حذف الطبيب' : 'Delete doctor'}
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={14} aria-hidden="true" />
                         </button>
                       </div>
                     )}
@@ -491,8 +493,8 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                   {state.doctors.find(d => d.id === showHistoryModal)?.name}
                 </p>
               </div>
-              <button onClick={() => setShowHistoryModal(null)} className="text-slate-400 hover:text-white transition-colors p-2 bg-white/5 rounded-xl">
-                <X size={24} />
+              <button onClick={() => setShowHistoryModal(null)} className="text-slate-400 hover:text-white transition-colors p-2 bg-white/5 rounded-xl" aria-label={isRTL ? 'إغلاق' : 'Close'}>
+                <X size={24} aria-hidden="true" />
               </button>
             </div>
 
@@ -546,20 +548,22 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                       
                       {item.type === 'PAYMENT' && (
                         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button 
+                          <button
                             onClick={() => {
                               setEditPayment(item.original as DoctorPayment);
                               setLinkedInvoiceId((item.original as DoctorPayment).invoiceId || '');
                             }}
                             className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+                            aria-label={isRTL ? 'تعديل الدفعة' : 'Edit payment'}
                           >
-                            <Edit2 size={14} />
+                            <Edit2 size={14} aria-hidden="true" />
                           </button>
-                          <button 
+                          <button
                             onClick={() => handleDeletePayment(item.original as DoctorPayment)}
                             className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                            aria-label={isRTL ? 'حذف الدفعة' : 'Delete payment'}
                           >
-                            <Trash2 size={14} />
+                            <Trash2 size={14} aria-hidden="true" />
                           </button>
                         </div>
                       )}
