@@ -320,10 +320,11 @@ const QueueManager: React.FC<QueueManagerProps> = ({ state, setState, user, t })
             
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-black text-slate-700 mb-1.5 uppercase tracking-wide">{t('patient')}</label>
+                <label htmlFor="queue-patient-name" className="block text-sm font-black text-slate-700 mb-1.5 uppercase tracking-wide">{t('patient')}</label>
                 <div className="relative">
                   <UserIcon className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} aria-hidden="true" />
-                  <input 
+                  <input
+                    id="queue-patient-name"
                     type="text" required autoFocus
                     className={`w-full ${isRTL ? 'pr-12' : 'pl-12'} pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-4 focus:ring-blue-100 transition-all font-bold`}
                     value={newItem.patientName}
@@ -334,8 +335,9 @@ const QueueManager: React.FC<QueueManagerProps> = ({ state, setState, user, t })
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-black text-slate-700 mb-1.5 uppercase tracking-wide">{t('doctor')}</label>
-                  <select 
+                  <label htmlFor="queue-doctor" className="block text-sm font-black text-slate-700 mb-1.5 uppercase tracking-wide">{t('doctor')}</label>
+                  <select
+                    id="queue-doctor"
                     required
                     className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-4 focus:ring-blue-100 transition-all font-bold text-sm"
                     value={newItem.doctorId}
@@ -346,8 +348,9 @@ const QueueManager: React.FC<QueueManagerProps> = ({ state, setState, user, t })
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-black text-slate-700 mb-1.5 uppercase tracking-wide">{t('priority')}</label>
-                  <select 
+                  <label htmlFor="queue-priority" className="block text-sm font-black text-slate-700 mb-1.5 uppercase tracking-wide">{t('priority')}</label>
+                  <select
+                    id="queue-priority"
                     className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-4 focus:ring-blue-100 transition-all font-bold text-sm"
                     value={newItem.priority}
                     onChange={e => setNewItem({...newItem, priority: e.target.value as PriorityLevel})}
@@ -360,10 +363,11 @@ const QueueManager: React.FC<QueueManagerProps> = ({ state, setState, user, t })
               </div>
 
               <div>
-                <label className="block text-sm font-black text-slate-700 mb-1.5 uppercase tracking-wide">{t('patient_phone')}</label>
+                <label htmlFor="queue-patient-phone" className="block text-sm font-black text-slate-700 mb-1.5 uppercase tracking-wide">{t('patient_phone')}</label>
                 <div className="relative">
                   <Phone className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} aria-hidden="true" />
-                  <input 
+                  <input
+                    id="queue-patient-phone"
                     type="tel"
                     className={`w-full ${isRTL ? 'pr-12' : 'pl-12'} pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-4 focus:ring-blue-100 transition-all font-bold`}
                     value={newItem.patientPhone}
