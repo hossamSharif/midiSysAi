@@ -326,7 +326,7 @@ const App: React.FC = () => {
             onClick={() => setIsSidebarOpen(true)}
             aria-label={isRTL ? "فتح القائمة" : "Open menu"}
           >
-            <Menu size={24} />
+            <Menu size={24} aria-hidden="true" />
           </button>
           <div className="flex-1 flex items-center justify-start">
              <h2 className="text-lg font-bold text-slate-800">{t(activeTab as any) || activeTab}</h2>
