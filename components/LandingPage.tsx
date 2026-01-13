@@ -172,7 +172,7 @@ const FeatureCard = ({ icon, title, desc }: { icon: React.ReactNode; title: stri
 
 const PricingItem = ({ text }: { text: string }) => (
   <li className="flex items-center gap-3">
-    <CheckCircle className="text-blue-500 shrink-0" size={18} />
+    <CheckCircle className="text-blue-500 shrink-0" size={18} aria-hidden="true" />
     <span className="text-sm font-medium">{text}</span>
   </li>
 );
