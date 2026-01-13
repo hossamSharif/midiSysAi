@@ -201,8 +201,8 @@ const App: React.FC = () => {
           </div>
           <form onSubmit={handleLogin} className="space-y-4">
             {loginError && (
-              <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm" role="alert">
-                <AlertCircle size={18} className="shrink-0" />
+              <div id="login-error" className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm" role="alert" aria-live="assertive">
+                <AlertCircle size={18} className="shrink-0" aria-hidden="true" />
                 <span>{loginError}</span>
               </div>
             )}
