@@ -199,7 +199,7 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
               onClick={() => setShowCategoryModal(true)}
               className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-slate-100 text-slate-600 px-4 py-2.5 rounded-xl font-bold hover:bg-slate-200 transition-all border border-slate-200"
             >
-              <Settings size={18} />
+              <Settings size={18} aria-hidden="true" />
               <span className="hidden md:inline">{t('manage_categories')}</span>
             </button>
           )}
@@ -217,7 +217,7 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
             }}
             className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all"
           >
-            <Plus size={20} />
+            <Plus size={20} aria-hidden="true" />
             {t('add_expense')}
           </button>
         </div>
@@ -250,11 +250,11 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
                     <CheckCircle size={20} />
                   </button>
                 )}
-                <button onClick={() => handleEdit(exp)} className="p-2 text-blue-400 hover:bg-blue-50 rounded-lg transition-colors">
-                  <Edit2 size={20} />
+                <button onClick={() => handleEdit(exp)} className="p-2 text-blue-400 hover:bg-blue-50 rounded-lg transition-colors" aria-label={isRTL ? 'تعديل' : 'Edit'}>
+                  <Edit2 size={20} aria-hidden="true" />
                 </button>
-                <button onClick={() => handleDelete(exp.id)} className="p-2 text-red-400 hover:bg-red-50 rounded-lg transition-colors">
-                  <Trash2 size={20} />
+                <button onClick={() => handleDelete(exp.id)} className="p-2 text-red-400 hover:bg-red-50 rounded-lg transition-colors" aria-label={isRTL ? 'حذف' : 'Delete'}>
+                  <Trash2 size={20} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -273,7 +273,7 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
           <form onSubmit={handleSubmit} className="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl space-y-6 scale-in-center" dir={isRTL ? 'rtl' : 'ltr'}>
             <div className="flex justify-between items-center">
               <h3 className="text-xl font-bold text-slate-800">{editingExpense ? t('edit_expense') : t('add_expense')}</h3>
-              <button type="button" onClick={() => { setShowForm(false); setEditingExpense(null); }} className="text-slate-400 p-2 hover:bg-slate-50 rounded-lg"><X size={24} /></button>
+              <button type="button" onClick={() => { setShowForm(false); setEditingExpense(null); }} className="text-slate-400 p-2 hover:bg-slate-50 rounded-lg" aria-label={isRTL ? 'إغلاق' : 'Close'}><X size={24} aria-hidden="true" /></button>
             </div>
             <div className="space-y-4">
               <div>
@@ -353,7 +353,7 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
           <div className="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl space-y-6 scale-in-center" dir={isRTL ? 'rtl' : 'ltr'}>
             <div className="flex justify-between items-center">
               <h3 className="text-xl font-bold text-slate-800">{t('manage_categories')}</h3>
-              <button onClick={() => setShowCategoryModal(false)} className="text-slate-400 p-2 hover:bg-slate-50 rounded-lg"><X size={24} /></button>
+              <button onClick={() => setShowCategoryModal(false)} className="text-slate-400 p-2 hover:bg-slate-50 rounded-lg" aria-label={isRTL ? 'إغلاق' : 'Close'}><X size={24} aria-hidden="true" /></button>
             </div>
             
             <form onSubmit={handleAddCategory} className="flex gap-2">
@@ -364,11 +364,12 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
                 value={newCategoryName}
                 onChange={(e) => setNewCategoryName(e.target.value)}
               />
-              <button 
+              <button
                 type="submit"
                 className="bg-blue-600 text-white p-3 rounded-xl hover:bg-blue-700 transition-all shadow-md shadow-blue-100 active:scale-95"
+                aria-label={isRTL ? 'إضافة فئة' : 'Add category'}
               >
-                <Plus size={20} />
+                <Plus size={20} aria-hidden="true" />
               </button>
             </form>
 
@@ -376,11 +377,12 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
               {state.expenseCategories.map(cat => (
                 <div key={cat} className="flex justify-between items-center p-3 bg-slate-50 rounded-xl border border-slate-100 group hover:border-blue-200 transition-all">
                   <span className="text-sm font-bold text-slate-700 uppercase tracking-tight">{t(cat as any) || cat}</span>
-                  <button 
+                  <button
                     onClick={() => handleDeleteCategory(cat)}
                     className="text-red-400 hover:text-red-600 p-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                    aria-label={isRTL ? 'حذف الفئة' : 'Delete category'}
                   >
-                    <Trash2 size={16} />
+                    <Trash2 size={16} aria-hidden="true" />
                   </button>
                 </div>
               ))}
