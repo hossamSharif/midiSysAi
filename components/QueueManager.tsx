@@ -286,10 +286,10 @@ const QueueManager: React.FC<QueueManagerProps> = ({ state, setState, user, t })
 
                 <div className="flex items-center gap-4">
                   <div className="hidden md:flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button onClick={() => moveQueue(index, 'top')} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg" title="To Top"><ChevronsUp size={16} aria-hidden="true" /></button>
-                    <button onClick={() => moveQueue(index, 'up')} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg" title="Move Up"><ArrowUp size={16} aria-hidden="true" /></button>
-                    <button onClick={() => moveQueue(index, 'down')} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg" title="Move Down"><ArrowDown size={16} aria-hidden="true" /></button>
-                    <button onClick={() => updateStatus(item.id, QueueStatus.CANCELLED)} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg" title="Cancel"><XCircle size={16} aria-hidden="true" /></button>
+                    <button onClick={() => moveQueue(index, 'top')} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg" title={isRTL ? 'إلى الأعلى' : 'To Top'} aria-label={isRTL ? 'إلى الأعلى' : 'To Top'}><ChevronsUp size={16} aria-hidden="true" /></button>
+                    <button onClick={() => moveQueue(index, 'up')} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg" title={isRTL ? 'تحريك لأعلى' : 'Move Up'} aria-label={isRTL ? 'تحريك لأعلى' : 'Move Up'}><ArrowUp size={16} aria-hidden="true" /></button>
+                    <button onClick={() => moveQueue(index, 'down')} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg" title={isRTL ? 'تحريك لأسفل' : 'Move Down'} aria-label={isRTL ? 'تحريك لأسفل' : 'Move Down'}><ArrowDown size={16} aria-hidden="true" /></button>
+                    <button onClick={() => updateStatus(item.id, QueueStatus.CANCELLED)} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg" title={isRTL ? 'إلغاء' : 'Cancel'} aria-label={isRTL ? 'إلغاء' : 'Cancel'}><XCircle size={16} aria-hidden="true" /></button>
                   </div>
                   <button 
                     onClick={() => updateStatus(item.id, QueueStatus.IN_PROGRESS)}
