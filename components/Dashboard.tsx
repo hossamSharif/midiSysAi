@@ -61,11 +61,18 @@ const Dashboard: React.FC<DashboardProps> = ({ state, user, t }) => {
 
   const isRTL = state.settings.language === 'ar';
 
+  const colorMap: Record<string, string> = {
+    'bg-blue-600': 'text-blue-600',
+    'bg-emerald-500': 'text-emerald-500',
+    'bg-amber-500': 'text-amber-500',
+    'bg-purple-600': 'text-purple-600',
+  };
+
   const StatCard = ({ title, value, icon: Icon, color }: any) => (
     <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all">
       <div className="flex justify-between items-start mb-4">
         <div className={`p-3 rounded-xl ${color} bg-opacity-10`}>
-          <Icon className={`${color.replace('bg-', 'text-')}`} size={24} aria-hidden="true" />
+          <Icon className={colorMap[color] || 'text-slate-600'} size={24} aria-hidden="true" />
         </div>
       </div>
       <div>
