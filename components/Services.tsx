@@ -90,28 +90,31 @@ const Services: React.FC<{ state: ClinicState; setState: any; user: any; t: (key
             </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">{isRTL ? 'اسم الخدمة' : 'Service Name'}</label>
-                <input 
-                  type="text" required 
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500" 
+                <label htmlFor="service-name" className="block text-sm font-bold text-slate-700 mb-1">{isRTL ? 'اسم الخدمة' : 'Service Name'}</label>
+                <input
+                  id="service-name"
+                  type="text" required
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500"
                   value={newService.name}
                   onChange={e=>setNewService({...newService, name: e.target.value})}
                 />
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">{t('price')}</label>
-                <input 
-                  type="number" required 
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500" 
+                <label htmlFor="service-price" className="block text-sm font-bold text-slate-700 mb-1">{t('price')}</label>
+                <input
+                  id="service-price"
+                  type="number" required
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500"
                   value={newService.price}
                   onChange={e=>setNewService({...newService, price: Number(e.target.value)})}
                 />
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">{t('link_doctor')}</label>
+                <label htmlFor="service-doctor" className="block text-sm font-bold text-slate-700 mb-1">{t('link_doctor')}</label>
                 <div className="relative">
                   <Stethoscope className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={16} aria-hidden="true" />
-                  <select 
+                  <select
+                    id="service-doctor"
                     className={`w-full ${isRTL ? 'pr-11' : 'pl-11'} px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 appearance-none`}
                     value={newService.doctorId}
                     onChange={e=>setNewService({...newService, doctorId: e.target.value})}
@@ -124,9 +127,10 @@ const Services: React.FC<{ state: ClinicState; setState: any; user: any; t: (key
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">{t('description')} (Optional)</label>
-                <textarea 
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 h-24" 
+                <label htmlFor="service-description" className="block text-sm font-bold text-slate-700 mb-1">{t('description')} (Optional)</label>
+                <textarea
+                  id="service-description"
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 h-24"
                   value={newService.description}
                   onChange={e=>setNewService({...newService, description: e.target.value})}
                 />
