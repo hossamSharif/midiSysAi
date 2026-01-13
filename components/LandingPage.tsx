@@ -12,10 +12,10 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, t, isRTL }) => 
   return (
     <div className="min-h-screen bg-white text-slate-900 overflow-x-hidden" dir={isRTL ? 'rtl' : 'ltr'}>
       {/* Navigation */}
-      <nav className="fixed top-0 inset-x-0 h-20 bg-white/80 backdrop-blur-md z-50 border-b border-slate-100 px-6 lg:px-12 flex items-center justify-between">
+      <nav className="fixed top-0 inset-x-0 h-20 bg-white/80 backdrop-blur-md z-50 border-b border-slate-100 px-6 lg:px-12 flex items-center justify-between" aria-label={isRTL ? 'التنقل الرئيسي' : 'Main navigation'}>
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-200">
-            <Stethoscope className="text-white w-6 h-6" />
+            <Stethoscope className="text-white w-6 h-6" aria-hidden="true" />
           </div>
           <span className="text-2xl font-black text-slate-800 tracking-tight">Medisys</span>
         </div>
