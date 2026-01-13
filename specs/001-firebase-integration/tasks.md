@@ -7,7 +7,7 @@
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
-## Current Status (Iteration 454)
+## Current Status (Iteration 455)
 
 | Phase | Status | Progress |
 |-------|--------|----------|
@@ -110,6 +110,23 @@
 | AC5 | Inactive user → denied | T023 Firestore active status check | ✅ |
 
 **Conclusion**: All 5 US1 acceptance criteria verified against spec.md - no gaps identified.
+
+### BA Review (Iteration 455)
+**Login Flow UX Analysis:**
+✅ Clear branding and helpful subtitle
+✅ Pre-filled demo credentials for testing
+✅ Visual error feedback with icon
+✅ Loading state with spinner + text
+✅ Back button to landing page
+✅ RTL support for Arabic interface
+✅ Disabled inputs during submission
+
+**Known UX Gap (Future Enhancement):**
+- Auth error messages are English-only even for Arabic users
+- `errors.ts` has bilingual support, but `auth.ts` uses internal English-only messages
+- Recommend: Pass language to auth service and use `getErrorMessage()` from errors.ts
+- Impact: Low (errors are rare in normal use)
+- Priority: Phase 8 Polish task
 
 ## Format: `[ID] [P?] [Story] Description`
 
