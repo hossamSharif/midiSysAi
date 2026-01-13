@@ -340,7 +340,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
               <h3 className="text-xl font-black text-slate-800">
                 {editingDoctor ? (isRTL ? "تعديل بيانات الطبيب" : "Edit Doctor") : (isRTL ? "إضافة طبيب جديد" : "Add New Doctor")}
               </h3>
-              <button type="button" onClick={() => setShowDoctorModal(false)} className="text-slate-400 hover:text-slate-600 p-2"><X size={24} /></button>
+              <button type="button" onClick={() => setShowDoctorModal(false)} className="text-slate-400 hover:text-slate-600 p-2" aria-label={isRTL ? 'إغلاق' : 'Close'}><X size={24} aria-hidden="true" /></button>
             </div>
             <div className="space-y-4">
               <div>
@@ -389,7 +389,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                 </div>
                 <h3 className="text-xl font-black text-slate-800">{t('payout_process')}</h3>
               </div>
-              <button onClick={() => setShowPayModal(null)} className="text-slate-400 hover:text-slate-600 p-2"><X size={24} /></button>
+              <button onClick={() => setShowPayModal(null)} className="text-slate-400 hover:text-slate-600 p-2" aria-label={isRTL ? 'إغلاق' : 'Close'}><X size={24} aria-hidden="true" /></button>
             </div>
             
             <div className="space-y-6">
@@ -601,7 +601,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                 </div>
                 <h3 className="text-xl font-black text-slate-800">{t('edit_payment')}</h3>
               </div>
-              <button type="button" onClick={() => setEditPayment(null)} className="text-slate-400 hover:text-slate-600 p-2"><X size={24} /></button>
+              <button type="button" onClick={() => setEditPayment(null)} className="text-slate-400 hover:text-slate-600 p-2" aria-label={isRTL ? 'إغلاق' : 'Close'}><X size={24} aria-hidden="true" /></button>
             </div>
             
             <div className="space-y-6">
