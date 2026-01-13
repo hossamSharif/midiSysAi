@@ -189,6 +189,30 @@ describe('Firestore Service', () => {
     });
   });
 
+  describe('setDocument', () => {
+    it('should set document with specific ID', async () => {
+      const mockSetDoc = vi.mocked(setDoc);
+      mockSetDoc.mockResolvedValueOnce(undefined);
+
+      const { setDocument } = await import('../../services/firebase/firestore');
+      const result = await setDocument('clinic-1', 'doctors', 'doc-1', { name: 'Dr. Smith' });
+
+      expect(result.success).toBe(true);
+      expect(mockSetDoc).toHaveBeenCalled();
+    });
+
+    it('should handle setDocument errors', async () => {
+      const mockSetDoc = vi.mocked(setDoc);
+      mockSetDoc.mockRejectedValueOnce({ code: 'permission-denied' });
+
+      const { setDocument } = await import('../../services/firebase/firestore');
+      const result = await setDocument('clinic-1', 'doctors', 'doc-1', { name: 'Test' });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+    });
+  });
+
   describe('subscribeToCollection', () => {
     it('should set up real-time listener', async () => {
       const mockOnSnapshot = vi.mocked(onSnapshot);
