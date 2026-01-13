@@ -355,10 +355,10 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
               <tr>
                 {isAdmin && (
                   <th className="px-6 py-4 w-10">
-                    <button onClick={handleSelectAll} className="text-slate-400 hover:text-blue-600 transition-colors">
-                      {selectedIds.size === filteredInvoices.length && filteredInvoices.length > 0 
-                        ? <CheckSquare size={20} className="text-blue-600" /> 
-                        : <Square size={20} />
+                    <button onClick={handleSelectAll} className="text-slate-400 hover:text-blue-600 transition-colors" aria-label={isRTL ? 'تحديد الكل' : 'Select all'}>
+                      {selectedIds.size === filteredInvoices.length && filteredInvoices.length > 0
+                        ? <CheckSquare size={20} className="text-blue-600" aria-hidden="true" />
+                        : <Square size={20} aria-hidden="true" />
                       }
                     </button>
                   </th>
