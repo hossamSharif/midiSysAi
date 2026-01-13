@@ -164,7 +164,7 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center">
-              <Filter size={20} />
+              <Filter size={20} aria-hidden="true" />
             </div>
             <h3 className="text-lg font-black text-slate-800">{t('period')}</h3>
           </div>
@@ -185,7 +185,7 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
           <div>
             <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">{t('start_date')}</label>
             <div className="relative">
-              <Calendar className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} />
+              <Calendar className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} aria-hidden="true" />
               <input 
                 type="date"
                 className={`w-full ${isRTL ? 'pr-12' : 'pl-12'} pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold outline-none focus:ring-2 focus:ring-blue-500`}
@@ -197,7 +197,7 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
           <div>
             <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">{t('end_date')}</label>
             <div className="relative">
-              <Calendar className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} />
+              <Calendar className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} aria-hidden="true" />
               <input 
                 type="date"
                 className={`w-full ${isRTL ? 'pr-12' : 'pl-12'} pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold outline-none focus:ring-2 focus:ring-blue-500`}
@@ -223,7 +223,7 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
         <div className="p-8 border-b border-slate-50 flex justify-between items-center">
           <h3 className="text-xl font-black text-slate-800">{t('all_transactions')}</h3>
           <button className="flex items-center gap-2 text-sm font-bold text-blue-600 hover:underline">
-            <Download size={18} />
+            <Download size={18} aria-hidden="true" />
             {isRTL ? 'تصدير التقرير' : 'Export Report'}
           </button>
         </div>
@@ -248,9 +248,9 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
                   <td className="px-8 py-5">
                     <div className="flex items-center gap-3">
                       <div className={`p-2 rounded-lg ${tx.type === 'INFLOW' ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'}`}>
-                        {tx.source === 'INVOICE' && <FileText size={16} />}
-                        {tx.source === 'EXPENSE' && <DollarSign size={16} />}
-                        {tx.source === 'PAYOUT' && <User size={16} />}
+                        {tx.source === 'INVOICE' && <FileText size={16} aria-hidden="true" />}
+                        {tx.source === 'EXPENSE' && <DollarSign size={16} aria-hidden="true" />}
+                        {tx.source === 'PAYOUT' && <User size={16} aria-hidden="true" />}
                       </div>
                       <div>
                         <p className="text-sm font-black text-slate-800">{tx.description}</p>
@@ -261,7 +261,7 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
                           onClick={() => onViewInvoice(tx.originalId)}
                           className="opacity-0 group-hover:opacity-100 transition-opacity p-1 bg-blue-50 text-blue-600 rounded hover:bg-blue-600 hover:text-white"
                         >
-                          <ChevronRight size={14} className={isRTL ? 'rotate-180' : ''} />
+                          <ChevronRight size={14} className={isRTL ? 'rotate-180' : ''} aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -273,7 +273,7 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
                   </td>
                   <td className="px-8 py-5">
                     <div className="flex items-center gap-2">
-                       {tx.method === 'CASH' ? <Wallet size={14} className="text-amber-500" /> : <CreditCard size={14} className="text-purple-500" />}
+                       {tx.method === 'CASH' ? <Wallet size={14} className="text-amber-500" aria-hidden="true" /> : <CreditCard size={14} className="text-purple-500" aria-hidden="true" />}
                        <span className="text-xs font-bold text-slate-600 uppercase">{t(tx.method.toLowerCase() as any)}</span>
                     </div>
                   </td>
@@ -287,7 +287,7 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
               {filteredTransactions.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-8 py-20 text-center">
-                    <Clock size={48} className="mx-auto text-slate-200 mb-4" />
+                    <Clock size={48} className="mx-auto text-slate-200 mb-4" aria-hidden="true" />
                     <p className="text-slate-400 italic font-medium">{isRTL ? "لا توجد عمليات في هذه الفترة" : "No transactions found for this period"}</p>
                   </td>
                 </tr>
