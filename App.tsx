@@ -164,12 +164,12 @@ const App: React.FC = () => {
   if (isAuthLoading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center" dir={isRTL ? 'rtl' : 'ltr'}>
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center shadow-xl shadow-blue-100 animate-pulse">
+        <div className="flex flex-col items-center gap-4" role="status" aria-live="polite" aria-busy="true">
+          <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center shadow-xl shadow-blue-100 animate-pulse" aria-hidden="true">
             <Stethoscope className="text-white w-10 h-10" />
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-5 h-5 border-2 border-blue-600/30 border-t-blue-600 rounded-full animate-spin"></span>
+            <span className="w-5 h-5 border-2 border-blue-600/30 border-t-blue-600 rounded-full animate-spin" aria-hidden="true"></span>
             <span className="text-slate-500 font-medium">{isRTL ? "جاري التحميل..." : "Loading..."}</span>
           </div>
         </div>
