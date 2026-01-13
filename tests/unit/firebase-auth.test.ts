@@ -117,6 +117,32 @@ describe('Firebase Auth Service', () => {
       expect(result.success).toBe(false);
       expect(result.error).toBe('Network error. Please check your connection.');
     });
+
+    // Edge case: user has no clinicId in claims (fallback path)
+    it('should return user with claims only when no clinicId', async () => {
+      const mockSignIn = vi.mocked(signInWithEmailAndPassword);
+      const mockSetPersistence = vi.mocked(setPersistence);
+
+      mockSetPersistence.mockResolvedValueOnce(undefined);
+      mockSignIn.mockResolvedValueOnce({
+        user: {
+          uid: 'test-uid',
+          email: 'test@example.com',
+          getIdTokenResult: vi.fn().mockResolvedValue({
+            claims: { role: 'ADMIN' }, // No clinicId
+          }),
+        },
+      } as any);
+
+      const { signIn } = await import('../../services/firebase/auth');
+      const result = await signIn('test@example.com', 'password123');
+
+      expect(result.success).toBe(true);
+      expect(result.user?.uid).toBe('test-uid');
+      expect(result.user?.email).toBe('test@example.com');
+      expect(result.user?.clinicId).toBeUndefined();
+      expect(result.user?.role).toBe('ADMIN');
+    });
   });
 
   describe('signOut', () => {
