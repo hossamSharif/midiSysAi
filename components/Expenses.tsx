@@ -228,7 +228,7 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
           <div key={exp.id} className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between hover:shadow-md transition-all group">
             <div className="flex items-center gap-4">
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${exp.approved ? 'bg-green-50 text-green-600' : 'bg-amber-50 text-amber-600'}`}>
-                {exp.paymentMethod === 'BANK' ? <CreditCard size={20} /> : <Wallet size={20} />}
+                {exp.paymentMethod === 'BANK' ? <CreditCard size={20} aria-hidden="true" /> : <Wallet size={20} aria-hidden="true" />}
               </div>
               <div className="min-w-0">
                 <h4 className="font-bold text-slate-800 truncate">{exp.description}</h4>
@@ -246,8 +246,8 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
               </div>
               <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                 {user.role === UserRole.ADMIN && !exp.approved && (
-                  <button onClick={() => handleApprove(exp.id)} className="p-2 text-green-500 hover:bg-green-50 rounded-lg transition-colors" title={t('approve')}>
-                    <CheckCircle size={20} />
+                  <button onClick={() => handleApprove(exp.id)} className="p-2 text-green-500 hover:bg-green-50 rounded-lg transition-colors" title={t('approve')} aria-label={isRTL ? 'موافقة' : 'Approve'}>
+                    <CheckCircle size={20} aria-hidden="true" />
                   </button>
                 )}
                 <button onClick={() => handleEdit(exp)} className="p-2 text-blue-400 hover:bg-blue-50 rounded-lg transition-colors" aria-label={isRTL ? 'تعديل' : 'Edit'}>
@@ -262,7 +262,7 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
         ))}
         {state.expenses.length === 0 && (
           <div className="text-center py-20 bg-white rounded-3xl border border-dashed border-slate-200">
-            <FileText className="mx-auto text-slate-200 mb-4" size={48} />
+            <FileText className="mx-auto text-slate-200 mb-4" size={48} aria-hidden="true" />
             <p className="text-slate-400 font-medium italic">{isRTL ? "لا توجد مصروفات مسجلة بعد" : "No expenses recorded yet"}</p>
           </div>
         )}
@@ -317,15 +317,15 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
                     onClick={() => setExpenseForm({...expenseForm, paymentMethod: 'CASH'})} 
                     className={`py-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${expenseForm.paymentMethod === 'CASH' ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-white border-slate-200 text-slate-500 hover:border-blue-200 hover:text-blue-500'}`}
                   >
-                    <Wallet size={20}/>
+                    <Wallet size={20} aria-hidden="true" />
                     <span className="text-[10px] font-black uppercase tracking-tight">{t('cash')}</span>
                   </button>
-                  <button 
+                  <button
                     type="button"
-                    onClick={() => setExpenseForm({...expenseForm, paymentMethod: 'BANK'})} 
+                    onClick={() => setExpenseForm({...expenseForm, paymentMethod: 'BANK'})}
                     className={`py-3 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${expenseForm.paymentMethod === 'BANK' ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-white border-slate-200 text-slate-500 hover:border-blue-200 hover:text-blue-500'}`}
                   >
-                    <CreditCard size={20}/>
+                    <CreditCard size={20} aria-hidden="true" />
                     <span className="text-[10px] font-black uppercase tracking-tight">{t('bank')}</span>
                   </button>
                 </div>
