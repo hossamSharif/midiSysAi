@@ -183,10 +183,11 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-50">
           <div>
-            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">{t('start_date')}</label>
+            <label htmlFor="daily-start-date" className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">{t('start_date')}</label>
             <div className="relative">
               <Calendar className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} aria-hidden="true" />
-              <input 
+              <input
+                id="daily-start-date"
                 type="date"
                 className={`w-full ${isRTL ? 'pr-12' : 'pl-12'} pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold outline-none focus:ring-2 focus:ring-blue-500`}
                 value={dateRange.start}
@@ -195,10 +196,11 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
             </div>
           </div>
           <div>
-            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">{t('end_date')}</label>
+            <label htmlFor="daily-end-date" className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">{t('end_date')}</label>
             <div className="relative">
               <Calendar className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} aria-hidden="true" />
-              <input 
+              <input
+                id="daily-end-date"
                 type="date"
                 className={`w-full ${isRTL ? 'pr-12' : 'pl-12'} pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-bold outline-none focus:ring-2 focus:ring-blue-500`}
                 value={dateRange.end}
@@ -257,9 +259,10 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
                         {tx.patientOrDoctor && <p className="text-[10px] text-slate-400 font-bold uppercase">{tx.patientOrDoctor}</p>}
                       </div>
                       {tx.source === 'INVOICE' && (
-                        <button 
+                        <button
                           onClick={() => onViewInvoice(tx.originalId)}
                           className="opacity-0 group-hover:opacity-100 transition-opacity p-1 bg-blue-50 text-blue-600 rounded hover:bg-blue-600 hover:text-white"
+                          aria-label={isRTL ? 'عرض الفاتورة' : 'View invoice'}
                         >
                           <ChevronRight size={14} className={isRTL ? 'rotate-180' : ''} aria-hidden="true" />
                         </button>
