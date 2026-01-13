@@ -166,7 +166,7 @@ const App: React.FC = () => {
       <div className="min-h-screen bg-slate-50 flex items-center justify-center" dir={isRTL ? 'rtl' : 'ltr'}>
         <div className="flex flex-col items-center gap-4" role="status" aria-live="polite" aria-busy="true">
           <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center shadow-xl shadow-blue-100 animate-pulse" aria-hidden="true">
-            <Stethoscope className="text-white w-10 h-10" />
+            <Stethoscope className="text-white w-10 h-10" aria-hidden="true" />
           </div>
           <div className="flex items-center gap-2">
             <span className="w-5 h-5 border-2 border-blue-600/30 border-t-blue-600 rounded-full animate-spin" aria-hidden="true"></span>
@@ -190,11 +190,11 @@ const App: React.FC = () => {
             onClick={() => setShowLogin(false)}
             className={`absolute top-6 ${isRTL ? 'left-6' : 'right-6'} text-slate-400 hover:text-slate-600 transition-colors`}
           >
-            <ArrowLeft size={24} className={isRTL ? 'rotate-180' : ''} />
+            <ArrowLeft size={24} className={isRTL ? 'rotate-180' : ''} aria-hidden="true" />
           </button>
           <div className="flex flex-col items-center mb-8 pt-4">
             <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center mb-4 shadow-xl shadow-blue-100">
-              <Stethoscope className="text-white w-10 h-10" />
+              <Stethoscope className="text-white w-10 h-10" aria-hidden="true" />
             </div>
             <h1 className="text-2xl font-black text-slate-800 tracking-tight">Medisys Clinic</h1>
             <p className="text-slate-500 font-medium">{isRTL ? "سجل دخولك إلى لوحة التحكم" : "Sign in to your dashboard"}</p>
@@ -274,7 +274,7 @@ const App: React.FC = () => {
         <div className="h-full flex flex-col">
           <div className="p-6 flex items-center gap-3">
             <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-100">
-              <Stethoscope className="text-white w-6 h-6" />
+              <Stethoscope className="text-white w-6 h-6" aria-hidden="true" />
             </div>
             <span className="text-xl font-bold text-slate-800 tracking-tight">Medisys</span>
           </div>
