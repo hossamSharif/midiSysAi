@@ -223,6 +223,7 @@ const App: React.FC = () => {
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                 required
                 disabled={isLoggingIn}
+                aria-describedby={authError ? "login-error" : undefined}
               />
             </div>
             <button
@@ -232,7 +233,7 @@ const App: React.FC = () => {
             >
               {isLoggingIn ? (
                 <>
-                  <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                  <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" aria-hidden="true"></span>
                   {isRTL ? "جاري التحميل..." : "Signing in..."}
                 </>
               ) : (
