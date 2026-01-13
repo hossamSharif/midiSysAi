@@ -166,7 +166,9 @@ const QueueManager: React.FC<QueueManagerProps> = ({ state, setState, user, t })
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div className="flex items-center gap-4 w-full md:w-auto">
           <div className="relative flex-1 md:flex-none">
-            <select 
+            <label htmlFor="doctor-filter" className="sr-only">{isRTL ? 'فلترة حسب الطبيب' : 'Filter by doctor'}</label>
+            <select
+              id="doctor-filter"
               className="w-full md:w-64 px-4 py-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 font-bold appearance-none shadow-sm"
               value={selectedDoctor}
               onChange={(e) => setSelectedDoctor(e.target.value)}
@@ -313,7 +315,7 @@ const QueueManager: React.FC<QueueManagerProps> = ({ state, setState, user, t })
           <form onSubmit={handleAddPatient} className="bg-white w-full max-w-md rounded-[2.5rem] p-8 shadow-2xl space-y-6 scale-in-center" dir={isRTL ? 'rtl' : 'ltr'}>
             <div className="flex justify-between items-center">
               <h3 className="text-2xl font-black text-slate-800 tracking-tight">{t('add_to_queue')}</h3>
-              <button type="button" onClick={() => setShowAddModal(false)} className="text-slate-400 hover:text-slate-600 p-2"><X size={28} aria-hidden="true" /></button>
+              <button type="button" onClick={() => setShowAddModal(false)} className="text-slate-400 hover:text-slate-600 p-2" aria-label={isRTL ? 'إغلاق' : 'Close'}><X size={28} aria-hidden="true" /></button>
             </div>
             
             <div className="space-y-4">
