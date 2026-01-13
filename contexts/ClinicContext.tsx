@@ -21,8 +21,8 @@ import {
   useRealtimeCollection,
   useMutation,
   orderBy,
-} from '../services/firebase/hooks';
-import { AppError } from '../services/firebase/errors';
+  type AppError,
+} from '../services/firebase';
 
 interface ClinicContextType {
   // Data

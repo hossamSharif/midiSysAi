@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { signIn, signOut, onAuthChange, AuthUser, AuthResult } from '../services/firebase/auth';
+import { signIn, signOut, onAuthChange, type AuthUser, type AuthResult } from '../services/firebase';
 
 interface AuthContextType {
   user: AuthUser | null;
