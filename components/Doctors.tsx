@@ -465,15 +465,15 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
             </div>
 
             <div className="flex gap-3 pt-6">
-              <button 
-                onClick={() => setShowPayModal(null)} 
-                className="flex-1 py-4 font-black text-slate-500 hover:bg-slate-50 rounded-2xl transition-all"
+              <button
+                onClick={() => setShowPayModal(null)}
+                className="flex-1 py-4 font-black text-slate-500 hover:bg-slate-50 rounded-2xl transition-all focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
               >
                 {t('cancel')}
               </button>
-              <button 
-                onClick={() => handlePayout(showPayModal!)} 
-                className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-black shadow-xl shadow-blue-200 hover:bg-blue-700 transition-all active:scale-95"
+              <button
+                onClick={() => handlePayout(showPayModal!)}
+                className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-black shadow-xl shadow-blue-200 hover:bg-blue-700 transition-all active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
               >
                 {t('confirm')}
               </button>
