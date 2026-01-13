@@ -144,7 +144,7 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
     <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
       <div className="flex justify-between items-start mb-2">
         <div className={`p-3 rounded-2xl ${color} bg-opacity-10 ${colorMap[color] || 'text-slate-600'}`}>
-          <Icon size={24} />
+          <Icon size={24} aria-hidden="true" />
         </div>
       </div>
       <div>
