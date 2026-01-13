@@ -63,12 +63,12 @@ const NetworkStatus: React.FC<NetworkStatusProps> = ({ t, isRTL }) => {
     >
       {isOnline ? (
         <>
-          <Wifi size={18} />
+          <Wifi size={18} aria-hidden="true" />
           <span className="text-sm font-medium">{t('back_online')}</span>
         </>
       ) : (
         <>
-          <WifiOff size={18} className="animate-pulse" />
+          <WifiOff size={18} className="animate-pulse" aria-hidden="true" />
           <span className="text-sm font-medium">{t('offline')}</span>
         </>
       )}
