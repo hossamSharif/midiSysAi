@@ -18,12 +18,14 @@ const NetworkStatus: React.FC<NetworkStatusProps> = ({ t, isRTL }) => {
   const [wasOffline, setWasOffline] = useState(false);
 
   useEffect(() => {
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
     const handleOnline = () => {
       setIsOnline(true);
       if (wasOffline) {
         setShowBanner(true);
         // Hide the "back online" message after 3 seconds
-        setTimeout(() => setShowBanner(false), 3000);
+        timeoutId = setTimeout(() => setShowBanner(false), 3000);
       }
     };
 
@@ -39,6 +41,9 @@ const NetworkStatus: React.FC<NetworkStatusProps> = ({ t, isRTL }) => {
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId);
+      }
     };
   }, [wasOffline]);
 
