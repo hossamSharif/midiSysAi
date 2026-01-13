@@ -377,8 +377,8 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
               </div>
             </div>
             <div className="flex gap-3 pt-4">
-              <button type="button" onClick={() => setShowDoctorModal(false)} className="flex-1 py-4 font-black text-slate-500 hover:bg-slate-50 rounded-2xl transition-all">{t('cancel')}</button>
-              <button type="submit" className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-black shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all active:scale-95">{t('save')}</button>
+              <button type="button" onClick={() => setShowDoctorModal(false)} className="flex-1 py-4 font-black text-slate-500 hover:bg-slate-50 rounded-2xl transition-all focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2">{t('cancel')}</button>
+              <button type="submit" className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-black shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">{t('save')}</button>
             </div>
           </form>
         </div>
