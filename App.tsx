@@ -366,8 +366,12 @@ const App: React.FC = () => {
 
       {isSidebarOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden backdrop-blur-sm"
+          role="button"
+          tabIndex={0}
+          aria-label={isRTL ? 'إغلاق القائمة' : 'Close menu'}
+          className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden backdrop-blur-sm cursor-pointer"
           onClick={() => setIsSidebarOpen(false)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setIsSidebarOpen(false); }}
         />
       )}
 
