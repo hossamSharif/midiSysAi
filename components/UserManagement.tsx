@@ -90,7 +90,7 @@ const UserManagement: React.FC<{ state: ClinicState; setState: any; user: any; t
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-1.5">
-                      {u.role === UserRole.ADMIN ? <ShieldCheck size={14} className="text-blue-600" /> : <Shield size={14} className="text-slate-400" />}
+                      {u.role === UserRole.ADMIN ? <ShieldCheck size={14} className="text-blue-600" aria-hidden="true" /> : <Shield size={14} className="text-slate-400" aria-hidden="true" />}
                       <span className={`text-xs font-bold uppercase ${u.role === UserRole.ADMIN ? 'text-blue-600' : 'text-slate-500'}`}>{u.role}</span>
                     </div>
                   </td>
@@ -101,11 +101,12 @@ const UserManagement: React.FC<{ state: ClinicState; setState: any; user: any; t
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <button 
+                      <button
                         onClick={() => openEdit(u)}
                         className="text-slate-400 hover:text-blue-600 transition-colors"
+                        aria-label={isRTL ? 'تعديل المستخدم' : 'Edit user'}
                       >
-                        <Edit2 size={16} />
+                        <Edit2 size={16} aria-hidden="true" />
                       </button>
                       <button 
                         onClick={() => toggleStatus(u.id)}
@@ -126,7 +127,7 @@ const UserManagement: React.FC<{ state: ClinicState; setState: any; user: any; t
           <form onSubmit={handleSubmit} className="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl space-y-6" dir={isRTL ? 'rtl' : 'ltr'}>
             <div className="flex justify-between items-center">
               <h3 className="text-xl font-bold text-slate-800">{editingUser ? t('edit_staff') : t('staff_member')}</h3>
-              <button type="button" onClick={closeModal} className="text-slate-400"><X size={24} /></button>
+              <button type="button" onClick={closeModal} className="text-slate-400" aria-label={isRTL ? 'إغلاق' : 'Close'}><X size={24} aria-hidden="true" /></button>
             </div>
             <div className="space-y-4">
               <div>
@@ -150,7 +151,7 @@ const UserManagement: React.FC<{ state: ClinicState; setState: any; user: any; t
               <div>
                 <label className="block text-sm font-bold text-slate-700 mb-1">{t('password')}</label>
                 <div className="relative">
-                  <Key size={16} className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} />
+                  <Key size={16} className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} aria-hidden="true" />
                   <input 
                     type="password" required 
                     className={`w-full ${isRTL ? 'pr-11' : 'pl-11'} px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500`} 
