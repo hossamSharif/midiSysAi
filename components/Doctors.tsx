@@ -344,8 +344,9 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
             </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1.5">{isRTL ? "اسم الطبيب" : "Doctor Name"}</label>
-                <input 
+                <label htmlFor="doctor-name" className="block text-sm font-bold text-slate-700 mb-1.5">{isRTL ? "اسم الطبيب" : "Doctor Name"}</label>
+                <input
+                  id="doctor-name"
                   type="text" required
                   className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all"
                   value={doctorForm.name}
@@ -353,8 +354,9 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                 />
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1.5">{isRTL ? "التخصص" : "Specialization"}</label>
-                <input 
+                <label htmlFor="doctor-specialization" className="block text-sm font-bold text-slate-700 mb-1.5">{isRTL ? "التخصص" : "Specialization"}</label>
+                <input
+                  id="doctor-specialization"
                   type="text" required
                   className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all"
                   value={doctorForm.specialization}
@@ -362,8 +364,9 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                 />
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1.5">{isRTL ? "نسبة العمولة (%)" : "Commission Rate (%)"}</label>
-                <input 
+                <label htmlFor="doctor-commission" className="block text-sm font-bold text-slate-700 mb-1.5">{isRTL ? "نسبة العمولة (%)" : "Commission Rate (%)"}</label>
+                <input
+                  id="doctor-commission"
                   type="number" min="0" max="100" required
                   className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all"
                   value={doctorForm.commissionRate}
