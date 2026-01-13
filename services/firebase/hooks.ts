@@ -126,6 +126,8 @@ export function useRealtimeCollection<T>(
 
   useEffect(() => {
     if (!clinicId) {
+      setData([]); // Clear data when no clinicId (logout)
+      setError(null);
       setLoading(false);
       return;
     }
@@ -167,6 +169,8 @@ export function useRealtimeDocument<T>(
 
   useEffect(() => {
     if (!clinicId || !docId) {
+      setData(null); // Clear data when no clinicId/docId (logout)
+      setError(null);
       setLoading(false);
       return;
     }
