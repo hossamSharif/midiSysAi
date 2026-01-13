@@ -51,7 +51,11 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, t, isRTL }) => 
             {t('get_started')}
             <ChevronRight size={20} className={isRTL ? 'rotate-180' : ''} aria-hidden="true" />
           </button>
-          <button className="w-full sm:w-auto px-10 py-4 bg-white text-slate-700 border border-slate-200 rounded-2xl text-lg font-bold hover:bg-slate-50 transition-all">
+          <button
+            onClick={onLoginClick}
+            className="w-full sm:w-auto px-10 py-4 bg-white text-slate-700 border border-slate-200 rounded-2xl text-lg font-bold hover:bg-slate-50 transition-all"
+            title={isRTL ? "بيانات الدخول التجريبية مُعبأة مسبقًا" : "Demo credentials are pre-filled"}
+          >
             {t('view_demo')}
           </button>
         </div>
