@@ -65,7 +65,7 @@ const Dashboard: React.FC<DashboardProps> = ({ state, user, t }) => {
     <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all">
       <div className="flex justify-between items-start mb-4">
         <div className={`p-3 rounded-xl ${color} bg-opacity-10`}>
-          <Icon className={`${color.replace('bg-', 'text-')}`} size={24} />
+          <Icon className={`${color.replace('bg-', 'text-')}`} size={24} aria-hidden="true" />
         </div>
       </div>
       <div>
@@ -85,7 +85,7 @@ const Dashboard: React.FC<DashboardProps> = ({ state, user, t }) => {
         <div className="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
           <div className="relative z-10">
             <div className="flex items-center gap-2 mb-2">
-              <Sparkles size={18} className="text-yellow-300 fill-yellow-300" />
+              <Sparkles size={18} className="text-yellow-300 fill-yellow-300" aria-hidden="true" />
               <h4 className="font-bold tracking-wide uppercase text-xs opacity-80">{t('ai_analysis')}</h4>
             </div>
             <p className={`text-lg leading-relaxed ${loadingInsight ? 'animate-pulse' : ''}`}>
@@ -132,7 +132,7 @@ const Dashboard: React.FC<DashboardProps> = ({ state, user, t }) => {
             {state.invoices.slice(-5).reverse().map((inv) => (
               <div key={inv.id} className="flex items-center gap-4 p-3 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer">
                 <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center shrink-0">
-                  <FileText className="text-slate-400" size={20} />
+                  <FileText className="text-slate-400" size={20} aria-hidden="true" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-slate-800 truncate">{inv.patientName}</p>
