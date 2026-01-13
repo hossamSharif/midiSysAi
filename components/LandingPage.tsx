@@ -147,7 +147,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, t, isRTL }) => 
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
-              <Stethoscope className="text-white w-5 h-5" />
+              <Stethoscope className="text-white w-5 h-5" aria-hidden="true" />
             </div>
             <span className="text-xl font-black text-slate-800">Medisys</span>
           </div>
