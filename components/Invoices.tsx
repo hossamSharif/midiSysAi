@@ -612,7 +612,7 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
                 <h3 className="text-3xl font-black mb-1">{isRTL ? 'تفاصيل الفاتورة' : 'Invoice Details'}</h3>
                 <div className="flex items-center gap-3">
                   <p className="text-slate-400 text-sm font-bold uppercase tracking-widest flex items-center gap-2">
-                    <Hash size={14} /> {viewInvoice.id}
+                    <Hash size={14} aria-hidden="true" /> {viewInvoice.id}
                   </p>
                   <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-tight ${viewInvoice.status === 'PAID' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}`}>
                     {viewInvoice.status === 'PAID' ? t('paid_status') : t('unpaid_status')}
@@ -628,7 +628,7 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
               <div className="grid grid-cols-2 gap-8">
                 <div className="space-y-1">
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                    <User size={12} className="text-blue-500" /> {t('patient')}
+                    <User size={12} className="text-blue-500" aria-hidden="true" /> {t('patient')}
                   </p>
                   <p className="text-lg font-black text-slate-800">{viewInvoice.patientName}</p>
                 </div>
@@ -687,7 +687,7 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
                   {isRTL ? 'إغلاق' : 'Close'}
                 </button>
                 <button onClick={() => window.print()} className="flex-1 py-4 bg-blue-600 text-white font-black rounded-2xl shadow-xl shadow-blue-100 hover:bg-blue-700 transition-all active:scale-95 flex items-center justify-center gap-2">
-                  <Download size={20} />
+                  <Download size={20} aria-hidden="true" />
                   {isRTL ? 'طباعة' : 'Print Invoice'}
                 </button>
               </div>
