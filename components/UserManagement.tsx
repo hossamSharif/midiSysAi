@@ -131,38 +131,42 @@ const UserManagement: React.FC<{ state: ClinicState; setState: any; user: any; t
             </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">{t('staff_name')}</label>
-                <input 
-                  type="text" required 
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500" 
+                <label htmlFor="staff-name" className="block text-sm font-bold text-slate-700 mb-1">{t('staff_name')}</label>
+                <input
+                  id="staff-name"
+                  type="text" required
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500"
                   value={staffForm.name}
                   onChange={e=>setStaffForm({...staffForm, name: e.target.value})}
                 />
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">{t('email')}</label>
-                <input 
-                  type="email" required 
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500" 
+                <label htmlFor="staff-email" className="block text-sm font-bold text-slate-700 mb-1">{t('email')}</label>
+                <input
+                  id="staff-email"
+                  type="email" required
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500"
                   value={staffForm.email}
                   onChange={e=>setStaffForm({...staffForm, email: e.target.value})}
                 />
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">{t('password')}</label>
+                <label htmlFor="staff-password" className="block text-sm font-bold text-slate-700 mb-1">{t('password')}</label>
                 <div className="relative">
                   <Key size={16} className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} aria-hidden="true" />
-                  <input 
-                    type="password" required 
-                    className={`w-full ${isRTL ? 'pr-11' : 'pl-11'} px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500`} 
+                  <input
+                    id="staff-password"
+                    type="password" required
+                    className={`w-full ${isRTL ? 'pr-11' : 'pl-11'} px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500`}
                     value={staffForm.password}
                     onChange={e=>setStaffForm({...staffForm, password: e.target.value})}
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">{t('role')}</label>
-                <select 
+                <label htmlFor="staff-role" className="block text-sm font-bold text-slate-700 mb-1">{t('role')}</label>
+                <select
+                  id="staff-role"
                   className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500"
                   value={staffForm.role}
                   onChange={e=>setStaffForm({...staffForm, role: e.target.value as UserRole})}
