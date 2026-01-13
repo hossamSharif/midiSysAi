@@ -533,8 +533,8 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                       </div>
                     </div>
 
-                    <div className={`text-${isRTL ? 'left' : 'right'} flex items-center gap-4`}>
-                      <div className={`text-${isRTL ? 'left' : 'right'}`}>
+                    <div className={`${isRTL ? 'text-left' : 'text-right'} flex items-center gap-4`}>
+                      <div className={isRTL ? 'text-left' : 'text-right'}>
                         <p className={`text-sm font-black ${item.type === 'EARNING' ? 'text-emerald-600' : 'text-blue-600'}`}>
                           {item.type === 'EARNING' ? '+' : '-'}{state.settings.currencySymbol}{item.amount.toLocaleString()}
                         </p>

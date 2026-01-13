@@ -238,7 +238,7 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
               </div>
             </div>
             <div className="flex items-center gap-6">
-              <div className={`text-${isRTL ? 'left' : 'right'}`}>
+              <div className={isRTL ? 'text-left' : 'text-right'}>
                 <p className="text-lg font-black text-slate-800">{state.settings.currencySymbol}{exp.amount.toLocaleString()}</p>
                 <span className={`text-[10px] font-bold uppercase ${exp.approved ? 'text-green-500' : 'text-amber-500'}`}>
                   {exp.approved ? t('approved') : t('pending')}

@@ -132,10 +132,18 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
     return { inflow, outflow, net: inflow - outflow };
   }, [filteredTransactions]);
 
+  const colorMap: Record<string, string> = {
+    'bg-emerald-500': 'text-emerald-500',
+    'bg-red-500': 'text-red-500',
+    'bg-blue-600': 'text-blue-600',
+    'bg-amber-500': 'text-amber-500',
+    'bg-purple-600': 'text-purple-600',
+  };
+
   const StatCard = ({ title, value, icon: Icon, color, subValue }: any) => (
     <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
       <div className="flex justify-between items-start mb-2">
-        <div className={`p-3 rounded-2xl ${color} bg-opacity-10 text-${color.replace('bg-', '')}`}>
+        <div className={`p-3 rounded-2xl ${color} bg-opacity-10 ${colorMap[color] || 'text-slate-600'}`}>
           <Icon size={24} />
         </div>
       </div>
