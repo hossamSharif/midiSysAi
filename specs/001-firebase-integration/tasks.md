@@ -64,19 +64,19 @@ Based on plan.md structure:
 
 ### Implementation for User Story 1
 
-- [ ] T015 [US1] Implement signInWithEmailAndPassword in services/firebase/auth.ts
-- [ ] T016 [US1] Implement signOut functionality in services/firebase/auth.ts
-- [ ] T017 [US1] Implement onAuthStateChanged listener for session persistence in services/firebase/auth.ts
-- [ ] T018 [US1] Implement getIdTokenResult for custom claims (clinicId, role) in services/firebase/auth.ts
-- [ ] T019 [US1] Implement browserLocalPersistence for cross-session persistence in services/firebase/auth.ts
-- [ ] T020 [US1] Add silent token refresh handling (FR-002a) in services/firebase/auth.ts
+- [x] T015 [US1] Implement signInWithEmailAndPassword in services/firebase/auth.ts
+- [x] T016 [US1] Implement signOut functionality in services/firebase/auth.ts
+- [x] T017 [US1] Implement onAuthStateChanged listener for session persistence in services/firebase/auth.ts
+- [x] T018 [US1] Implement getIdTokenResult for custom claims (clinicId, role) in services/firebase/auth.ts
+- [x] T019 [US1] Implement browserLocalPersistence for cross-session persistence in services/firebase/auth.ts
+- [x] T020 [US1] Add silent token refresh handling (FR-002a) in services/firebase/auth.ts
 - [ ] T021 [US1] Update login form component to use Firebase Auth in components/LandingPage.tsx
-- [ ] T022 [US1] Add auth error handling with user-friendly messages (invalid credentials, inactive account)
+- [x] T022 [US1] Add auth error handling with user-friendly messages (invalid credentials, inactive account)
 - [ ] T023 [US1] Implement user lookup from Firestore after auth to verify active status
-- [ ] T024 [US1] Update App.tsx to show loading state during auth check
-- [ ] T025 [US1] Deploy firestore.rules security rules for users collection
+- [x] T024 [US1] Update App.tsx to show loading state during auth check
+- [x] T025 [US1] Deploy firestore.rules security rules for users collection
 
-**Checkpoint**: Staff can log in, sessions persist, logout works - US1 complete
+**Checkpoint**: Staff can log in, sessions persist, logout works - US1 mostly complete (9/11 tasks)
 
 ---
 
