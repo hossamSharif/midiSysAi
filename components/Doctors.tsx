@@ -412,10 +412,11 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
               </div>
 
               <div>
-                <label className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('link_to_invoice')}</label>
+                <label htmlFor="payment-invoice-link" className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('link_to_invoice')}</label>
                 <div className="relative">
-                  <LinkIcon className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} />
-                  <select 
+                  <LinkIcon className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} aria-hidden="true" />
+                  <select
+                    id="payment-invoice-link"
                     className={`w-full ${isRTL ? 'pr-12 pl-4' : 'pl-12 pr-4'} py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 appearance-none text-sm font-bold`}
                     value={linkedInvoiceId}
                     onChange={(e) => {
@@ -626,10 +627,11 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
               </div>
 
               <div>
-                <label className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('link_to_invoice')}</label>
+                <label htmlFor="edit-payment-invoice-link" className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('link_to_invoice')}</label>
                 <div className="relative">
-                  <LinkIcon className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} />
-                  <select 
+                  <LinkIcon className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} aria-hidden="true" />
+                  <select
+                    id="edit-payment-invoice-link"
                     className={`w-full ${isRTL ? 'pr-12 pl-4' : 'pl-12 pr-4'} py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 appearance-none text-sm font-bold`}
                     value={linkedInvoiceId}
                     onChange={(e) => {
