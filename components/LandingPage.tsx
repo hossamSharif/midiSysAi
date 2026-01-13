@@ -52,7 +52,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, t, isRTL }) => 
             <ChevronRight size={20} className={isRTL ? 'rotate-180' : ''} />
           </button>
           <button className="w-full sm:w-auto px-10 py-4 bg-white text-slate-700 border border-slate-200 rounded-2xl text-lg font-bold hover:bg-slate-50 transition-all">
-            View Demo
+            {t('view_demo')}
           </button>
         </div>
         
@@ -117,11 +117,11 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, t, isRTL }) => 
               <PricingItem text="Basic AI Analytics" />
               <PricingItem text="Multi-currency Support" />
             </ul>
-            <button 
+            <button
               onClick={onLoginClick}
               className="w-full py-4 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 transition-all"
             >
-              Get Started
+              {t('get_started')}
             </button>
           </div>
           <div className="bg-slate-900 text-white rounded-3xl p-8 shadow-xl">
@@ -136,7 +136,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, t, isRTL }) => 
               <PricingItem text="Full API Access" />
             </ul>
             <button className="w-full py-4 bg-white/10 text-white border border-white/20 rounded-2xl font-bold hover:bg-white/20 transition-all">
-              Contact Sales
+              {t('contact_sales')}
             </button>
           </div>
         </div>
