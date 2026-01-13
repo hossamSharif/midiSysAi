@@ -7,7 +7,7 @@
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
-## Current Status (Iteration 375)
+## Current Status (Iteration 376)
 
 | Phase | Status | Progress |
 |-------|--------|----------|
@@ -21,6 +21,18 @@
 - **AC1-AC4**: ✅ Covered by existing auth implementation
 - **AC5** (Inactive user denial): ⚠️ Requires T023 completion
 - **Blocking Tasks**: T021 (Login form integration), T023 (Active status check)
+
+### T021 Implementation Details
+**File**: `App.tsx` lines 127-147
+**Current**: `handleLogin()` uses localStorage user lookup
+**Required**: Replace with `useAuth().login()` from AuthContext
+**Dependencies**: AuthContext already provides `login()` method
+
+### T023 Implementation Details
+**File**: `services/firebase/auth.ts`
+**Current**: Auth returns user without Firestore validation
+**Required**: After Firebase Auth success, query `/clinics/{clinicId}/users/{uid}` to verify `active: true`
+**Dependencies**: Firestore service ready, security rules deployed
 
 ### Test Coverage Summary
 - firebase-config.test.ts: 3 tests
