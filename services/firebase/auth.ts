@@ -34,34 +34,49 @@ async function lookupUserFromFirestore(
   clinicId: string,
   claimsRole?: string
 ): Promise<{ user: AuthUser; isActive: boolean }> {
-  const userDocRef = doc(db, `clinics/${clinicId}/users`, firebaseUser.uid);
-  const userDoc = await getDoc(userDocRef);
+  try {
+    const userDocRef = doc(db, `clinics/${clinicId}/users`, firebaseUser.uid);
+    const userDoc = await getDoc(userDocRef);
 
-  if (userDoc.exists()) {
-    const userData = userDoc.data();
+    if (userDoc.exists()) {
+      const userData = userDoc.data();
+      return {
+        user: {
+          uid: firebaseUser.uid,
+          email: firebaseUser.email,
+          name: userData.name as string | undefined,
+          clinicId: clinicId,
+          role: (userData.role || claimsRole) as 'ADMIN' | 'RECEPTIONIST' | undefined,
+          active: userData.active as boolean | undefined,
+        },
+        isActive: userData.active !== false,
+      };
+    }
+
+    // No Firestore doc found, return basic user with claims
     return {
       user: {
         uid: firebaseUser.uid,
         email: firebaseUser.email,
-        name: userData.name as string | undefined,
         clinicId: clinicId,
-        role: (userData.role || claimsRole) as 'ADMIN' | 'RECEPTIONIST' | undefined,
-        active: userData.active as boolean | undefined,
+        role: claimsRole as 'ADMIN' | 'RECEPTIONIST' | undefined,
       },
-      isActive: userData.active !== false,
+      isActive: true, // Assume active if no doc exists
+    };
+  } catch (error) {
+    // If Firestore lookup fails, return basic user with claims
+    // This allows login to proceed even if user doc lookup fails
+    console.warn('Failed to lookup user from Firestore:', error);
+    return {
+      user: {
+        uid: firebaseUser.uid,
+        email: firebaseUser.email,
+        clinicId: clinicId,
+        role: claimsRole as 'ADMIN' | 'RECEPTIONIST' | undefined,
+      },
+      isActive: true, // Allow access if we can't verify status
     };
   }
-
-  // No Firestore doc found, return basic user
-  return {
-    user: {
-      uid: firebaseUser.uid,
-      email: firebaseUser.email,
-      clinicId: clinicId,
-      role: claimsRole as 'ADMIN' | 'RECEPTIONIST' | undefined,
-    },
-    isActive: true, // Assume active if no doc exists
-  };
 }
 
 /**
