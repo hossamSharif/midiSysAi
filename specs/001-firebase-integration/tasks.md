@@ -28,13 +28,13 @@ Based on plan.md structure:
 
 **Purpose**: Project initialization, Firebase SDK setup, and base configuration
 
-- [ ] T001 Install Firebase SDK and dev dependencies via npm (firebase@^10.0.0, firebase-tools)
-- [ ] T002 Create Firebase configuration file in services/firebase/config.ts
-- [ ] T003 [P] Create .env.local template with VITE_FIREBASE_* environment variables
-- [ ] T004 [P] Add Firebase TypeScript types and interfaces to types.ts
-- [ ] T005 Initialize Firebase project with firebase init (Firestore, Emulators)
-- [ ] T006 Create firestore.rules with security rule helpers (isAuthenticated, belongsToClinic, isAdmin, isStaff)
-- [ ] T007 Create firestore.indexes.json with required composite indexes
+- [x] T001 Install Firebase SDK and dev dependencies via npm (firebase@^10.0.0, firebase-tools)
+- [x] T002 Create Firebase configuration file in services/firebase/config.ts
+- [x] T003 [P] Create .env.local template with VITE_FIREBASE_* environment variables
+- [x] T004 [P] Add Firebase TypeScript types and interfaces to types.ts
+- [x] T005 Initialize Firebase project with firebase init (Firestore, Emulators)
+- [x] T006 Create firestore.rules with security rule helpers (isAuthenticated, belongsToClinic, isAdmin, isStaff)
+- [x] T007 Create firestore.indexes.json with required composite indexes
 
 ---
 
@@ -44,15 +44,15 @@ Based on plan.md structure:
 
 **CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T008 Create authentication service with login/logout/session in services/firebase/auth.ts
-- [ ] T009 Create Firestore operations service (CRUD helpers) in services/firebase/firestore.ts
-- [ ] T010 [P] Create custom React hooks for Firebase in services/firebase/hooks.ts
-- [ ] T011 Create AuthContext provider with user state management in contexts/AuthContext.tsx
-- [ ] T012 Create ClinicContext provider with clinic data state in contexts/ClinicContext.tsx
-- [ ] T013 Create error handling utilities with user-friendly messages in services/firebase/errors.ts
-- [ ] T014 Wrap App.tsx with AuthProvider and ClinicProvider contexts
+- [x] T008 Create authentication service with login/logout/session in services/firebase/auth.ts
+- [x] T009 Create Firestore operations service (CRUD helpers) in services/firebase/firestore.ts
+- [x] T010 [P] Create custom React hooks for Firebase in services/firebase/hooks.ts
+- [x] T011 Create AuthContext provider with user state management in contexts/AuthContext.tsx
+- [x] T012 Create ClinicContext provider with clinic data state in contexts/ClinicContext.tsx
+- [x] T013 Create error handling utilities with user-friendly messages in services/firebase/errors.ts
+- [x] T014 Wrap App.tsx with AuthProvider and ClinicProvider contexts
 
-**Checkpoint**: Foundation ready - user story implementation can now begin
+**Checkpoint**: Foundation ready - user story implementation can now begin ✅
 
 ---
 
