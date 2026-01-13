@@ -242,7 +242,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
             }}
             className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all active:scale-95"
           >
-            <UserPlus size={20} />
+            <UserPlus size={20} aria-hidden="true" />
             {isRTL ? "إضافة طبيب" : "Add Doctor"}
           </button>
         )}
@@ -254,12 +254,12 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
           return (
             <div key={doctor.id} className="bg-white rounded-3xl border border-slate-100 shadow-sm p-8 space-y-6 transition-all hover:shadow-xl hover:-translate-y-1 relative overflow-hidden group">
               <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity pointer-events-none">
-                <Stethoscope size={80} className="text-blue-600" />
+                <Stethoscope size={80} className="text-blue-600" aria-hidden="true" />
               </div>
 
               <div className="flex items-start gap-4 relative z-10">
                 <div className="w-14 h-14 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center shrink-0 shadow-inner">
-                  <Stethoscope size={28} />
+                  <Stethoscope size={28} aria-hidden="true" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex justify-between items-start">
@@ -285,7 +285,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                   </div>
                   <p className="text-sm text-slate-500 font-medium mb-2">{doctor.specialization}</p>
                   <div className="inline-flex items-center gap-1 px-3 py-1 bg-amber-50 text-amber-600 rounded-full text-[10px] font-black border border-amber-100 uppercase tracking-tighter">
-                    <Percent size={10} />
+                    <Percent size={10} aria-hidden="true" />
                     {t('commission_rate')}: {doctor.commissionRate}%
                   </div>
                 </div>
@@ -314,7 +314,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                     onClick={() => setShowHistoryModal(doctor.id)}
                     className="flex-1 flex items-center justify-center gap-2 bg-slate-100 text-slate-600 px-4 py-3 rounded-2xl text-sm font-black hover:bg-slate-200 transition-all border border-slate-200 shadow-sm"
                   >
-                    <History size={16} />
+                    <History size={16} aria-hidden="true" />
                     {t('transaction_history')}
                   </button>
                   <button 
@@ -390,7 +390,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center">
-                  <Wallet size={20} />
+                  <Wallet size={20} aria-hidden="true" />
                 </div>
                 <h3 className="text-xl font-black text-slate-800">{t('payout_process')}</h3>
               </div>
@@ -505,7 +505,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                 {getDoctorHistory(showHistoryModal).map((item, idx) => (
                   <div key={`${item.type}-${item.id}-${idx}`} className="flex items-center gap-4 p-4 rounded-2xl border border-slate-100 hover:bg-slate-50 transition-all group">
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${item.type === 'EARNING' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}`}>
-                      {item.type === 'EARNING' ? <ArrowDownRight size={20} /> : <ArrowUpRight size={20} />}
+                      {item.type === 'EARNING' ? <ArrowDownRight size={20} aria-hidden="true" /> : <ArrowUpRight size={20} aria-hidden="true" />}
                     </div>
                     
                     <div className="flex-1 min-w-0">
@@ -519,7 +519,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                              onClick={() => { setShowHistoryModal(null); onViewInvoice(item.invoiceId!); }}
                              className="text-[9px] font-black bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded flex items-center gap-1 hover:bg-blue-600 hover:text-white transition-colors"
                            >
-                             <LinkIcon size={8} />
+                             <LinkIcon size={8} aria-hidden="true" />
                              {item.invoiceId}
                            </button>
                         )}
@@ -533,7 +533,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                             onClick={() => { setShowHistoryModal(null); onViewInvoice(item.id); }}
                             className="text-[10px] text-blue-600 font-black flex items-center gap-0.5 hover:underline"
                           >
-                            <ExternalLink size={10} />
+                            <ExternalLink size={10} aria-hidden="true" />
                             {item.id}
                           </button>
                         )}
@@ -606,7 +606,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center">
-                  <Edit2 size={20} />
+                  <Edit2 size={20} aria-hidden="true" />
                 </div>
                 <h3 className="text-xl font-black text-slate-800">{t('edit_payment')}</h3>
               </div>
@@ -665,15 +665,15 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                     onClick={() => setEditPayment({...editPayment, paymentMethod: 'CASH'})} 
                     className={`py-5 rounded-2xl border-2 flex flex-col items-center justify-center gap-2 transition-all group ${editPayment.paymentMethod === 'CASH' ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-white border-slate-100 text-slate-400 hover:border-blue-200 hover:text-blue-400'}`}
                   >
-                    <Wallet size={28}/>
+                    <Wallet size={28} aria-hidden="true" />
                     <span className="text-xs font-black uppercase tracking-tighter">{t('cash')}</span>
                   </button>
-                  <button 
+                  <button
                     type="button"
-                    onClick={() => setEditPayment({...editPayment, paymentMethod: 'BANK'})} 
+                    onClick={() => setEditPayment({...editPayment, paymentMethod: 'BANK'})}
                     className={`py-5 rounded-2xl border-2 flex flex-col items-center justify-center gap-2 transition-all group ${editPayment.paymentMethod === 'BANK' ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-white border-slate-100 text-slate-400 hover:border-blue-200 hover:text-blue-400'}`}
                   >
-                    <CreditCard size={28}/>
+                    <CreditCard size={28} aria-hidden="true" />
                     <span className="text-xs font-black uppercase tracking-tighter">{t('bank')}</span>
                   </button>
                 </div>
