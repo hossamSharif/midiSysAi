@@ -78,18 +78,18 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, t, isRTL }) => 
             <p className="text-slate-500">Everything you need to scale your clinical practice.</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <FeatureCard 
-              icon={<ShieldCheck className="text-blue-600" size={32} />}
+            <FeatureCard
+              icon={<ShieldCheck className="text-blue-600" size={32} aria-hidden="true" />}
               title={t('feature_1_title')}
               desc={t('feature_1_desc')}
             />
-            <FeatureCard 
-              icon={<PieChart className="text-indigo-600" size={32} />}
+            <FeatureCard
+              icon={<PieChart className="text-indigo-600" size={32} aria-hidden="true" />}
               title={t('feature_2_title')}
               desc={t('feature_2_desc')}
             />
-            <FeatureCard 
-              icon={<Activity className="text-emerald-600" size={32} />}
+            <FeatureCard
+              icon={<Activity className="text-emerald-600" size={32} aria-hidden="true" />}
               title={t('feature_3_title')}
               desc={t('feature_3_desc')}
             />
