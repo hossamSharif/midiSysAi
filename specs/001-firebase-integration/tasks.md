@@ -7,7 +7,7 @@
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
-## Current Status (Iteration 369)
+## Current Status (Iteration 370)
 
 | Phase | Status | Progress |
 |-------|--------|----------|
@@ -16,6 +16,11 @@
 | Phase 3: US1 Auth | 🔄 In Progress | 9/11 tasks |
 | Tests | ✅ Passing | 74/74 |
 | Build | ✅ Passing | Production ready |
+
+### US1 Acceptance Criteria Gap Analysis
+- **AC1-AC4**: ✅ Covered by existing auth implementation
+- **AC5** (Inactive user denial): ⚠️ Requires T023 completion
+- **Blocking Tasks**: T021 (Login form integration), T023 (Active status check)
 
 ### Test Coverage Summary
 - firebase-config.test.ts: 3 tests
