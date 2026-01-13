@@ -461,14 +461,15 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
             <form onSubmit={editInvoice ? handleUpdateSubmit : handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('patient')}</label>
+                  <label htmlFor="invoice-patient" className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('patient')}</label>
                   <div className="relative">
-                    <User className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} />
-                    <input 
+                    <User className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} aria-hidden="true" />
+                    <input
+                      id="invoice-patient"
                       type="text" required
                       className={`w-full ${isRTL ? 'pr-12' : 'pl-12'} pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all`}
                       value={editInvoice ? editInvoice.patientName : newInvoice.patientName}
-                      onChange={(e) => editInvoice 
+                      onChange={(e) => editInvoice
                         ? setEditInvoice({...editInvoice, patientName: e.target.value})
                         : setNewInvoice({...newInvoice, patientName: e.target.value})}
                     />
