@@ -1,10 +1,9 @@
-/ralph-loop
-## Feature Configuration
+/ralph-loop "
 
 - **Feature:** `001-firebase-integration`
 - **Branch:** `git checkout 001-firebase-integration`
 
----PHASE 3 — COMPLETION CHECK
+## PHASE 3 — COMPLETION CHECK
 
 Read specs/001-firebase-integration/tasks.md
 If any tasks unchecked (- [ ]), complete them first
@@ -59,16 +58,8 @@ Mark completed tasks (- [x])
 4. Commit with message: `[persona] description`
 5. If no issues found by ANY persona for 2 full cycles, output completion
 
----
 
-## OUTPUT
 
-```xml
-<promise>FEATURE_READY</promise>
-```
-
-*Output when all personas report no issues.*
-
-```bash
+OUTPUT  <promise>FEATURE_READY</promise> when all personas report no issues.
 " --completion-promise "FEATURE_READY" --max-iterations 25
-```
+ 

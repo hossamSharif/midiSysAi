@@ -522,10 +522,11 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
                        </div>
                        <div className="grid grid-cols-2 lg:flex lg:items-center gap-4">
                          <div className="flex flex-col items-start">
-                            <label className="text-[10px] text-slate-400 font-bold uppercase mb-1">{t('price')}</label>
+                            <label htmlFor={`service-price-${idx}`} className="text-[10px] text-slate-400 font-bold uppercase mb-1">{t('price')}</label>
                             <div className="relative">
-                              <DollarSign size={12} className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-2' : 'left-2'} text-slate-400`} />
-                              <input 
+                              <DollarSign size={12} className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-2' : 'left-2'} text-slate-400`} aria-hidden="true" />
+                              <input
+                                id={`service-price-${idx}`}
                                 type="number"
                                 className={`w-24 ${isRTL ? 'pr-6' : 'pl-6'} pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-none text-slate-800`}
                                 value={s.price}
@@ -535,8 +536,9 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
                             </div>
                          </div>
                          <div className="flex flex-col items-start">
-                            <label className="text-[10px] text-slate-400 font-bold uppercase mb-1">{isRTL ? 'خصم' : 'Disc'}</label>
-                            <input 
+                            <label htmlFor={`service-discount-${idx}`} className="text-[10px] text-slate-400 font-bold uppercase mb-1">{isRTL ? 'خصم' : 'Disc'}</label>
+                            <input
+                              id={`service-discount-${idx}`}
                               type="number"
                               className="w-20 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-none text-blue-600"
                               value={s.discount}

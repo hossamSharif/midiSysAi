@@ -399,10 +399,11 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
             
             <div className="space-y-6">
               <div>
-                <label className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('amount_to_pay')}</label>
+                <label htmlFor="payment-amount" className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('amount_to_pay')}</label>
                 <div className="relative">
-                  <span className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400 font-bold`}>{state.settings.currencySymbol}</span>
-                  <input 
+                  <span className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400 font-bold`} aria-hidden="true">{state.settings.currencySymbol}</span>
+                  <input
+                    id="payment-amount"
                     type="number" autoFocus
                     className={`w-full ${isRTL ? 'pr-12 pl-4' : 'pl-12 pr-4'} py-5 bg-slate-50 border border-slate-200 rounded-2xl text-3xl font-black text-blue-600 outline-none focus:ring-4 focus:ring-blue-100 transition-all`}
                     value={paymentAmount}
@@ -614,10 +615,11 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
             
             <div className="space-y-6">
               <div>
-                <label className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('amount')}</label>
+                <label htmlFor="edit-payment-amount" className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('amount')}</label>
                 <div className="relative">
-                  <span className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400 font-bold`}>{state.settings.currencySymbol}</span>
-                  <input 
+                  <span className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400 font-bold`} aria-hidden="true">{state.settings.currencySymbol}</span>
+                  <input
+                    id="edit-payment-amount"
                     type="number" autoFocus
                     className={`w-full ${isRTL ? 'pr-12 pl-4' : 'pl-12 pr-4'} py-5 bg-slate-50 border border-slate-200 rounded-2xl text-3xl font-black text-blue-600 outline-none focus:ring-4 focus:ring-blue-100 transition-all`}
                     value={editPayment.amount}
