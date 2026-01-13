@@ -50,9 +50,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const logout = async (): Promise<void> => {
     setIsLoading(true);
-    await signOut();
-    setUser(null);
-    setIsLoading(false);
+    setError(null);
+    try {
+      await signOut();
+      setUser(null);
+    } catch (err) {
+      // Even if signOut fails (e.g., network issue), clear local state
+      // to prevent user from being stuck in a logged-in state
+      console.warn('Logout error:', err);
+      setUser(null);
+      setError('Logout completed locally. Some server cleanup may be pending.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const clearError = () => {
