@@ -277,8 +277,9 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
             </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">{t('description')}</label>
-                <input 
+                <label htmlFor="expense-description" className="block text-sm font-bold text-slate-700 mb-1">{t('description')}</label>
+                <input
+                  id="expense-description"
                   type="text" required
                   className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all"
                   value={expenseForm.description}
@@ -287,8 +288,9 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-1">{t('amount')}</label>
-                  <input 
+                  <label htmlFor="expense-amount" className="block text-sm font-bold text-slate-700 mb-1">{t('amount')}</label>
+                  <input
+                    id="expense-amount"
                     type="number" required
                     className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all"
                     value={expenseForm.amount}
@@ -296,8 +298,9 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-1">{t('category')}</label>
-                  <select 
+                  <label htmlFor="expense-category" className="block text-sm font-bold text-slate-700 mb-1">{t('category')}</label>
+                  <select
+                    id="expense-category"
                     className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all appearance-none"
                     value={expenseForm.category}
                     onChange={e=>setExpenseForm({...expenseForm, category: e.target.value})}
@@ -328,11 +331,12 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-2">
-                  <Calendar size={14} className="text-slate-400" />
+                <label htmlFor="expense-date" className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-2">
+                  <Calendar size={14} className="text-slate-400" aria-hidden="true" />
                   {t('date')}
                 </label>
-                <input 
+                <input
+                  id="expense-date"
                   type="date" required
                   className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all"
                   value={new Date(expenseForm.date || Date.now()).toISOString().split('T')[0]}
