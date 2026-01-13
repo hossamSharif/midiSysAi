@@ -20,8 +20,8 @@ import {
   useCollection,
   useRealtimeCollection,
   useMutation,
+  orderBy,
 } from '../services/firebase/hooks';
-import { orderBy } from '../services/firebase/firestore';
 import { AppError } from '../services/firebase/errors';
 
 interface ClinicContextType {
