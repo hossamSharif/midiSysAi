@@ -380,8 +380,8 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
                 >
                   {isAdmin && (
                     <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
-                      <button onClick={() => toggleSelect(inv.id)} className="text-slate-400 hover:text-blue-600 transition-colors">
-                        {selectedIds.has(inv.id) ? <CheckSquare size={20} className="text-blue-600" /> : <Square size={20} />}
+                      <button onClick={() => toggleSelect(inv.id)} className="text-slate-400 hover:text-blue-600 transition-colors" aria-label={isRTL ? 'تحديد الفاتورة' : 'Select invoice'}>
+                        {selectedIds.has(inv.id) ? <CheckSquare size={20} className="text-blue-600" aria-hidden="true" /> : <Square size={20} aria-hidden="true" />}
                       </button>
                     </td>
                   )}
@@ -399,34 +399,37 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
                   <td className="px-6 py-4 text-sm font-bold text-slate-800">{state.settings.currencySymbol}{inv.netAmount.toLocaleString()}</td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2">
-                      <button 
+                      <button
                         title={t('edit_invoice')}
+                        aria-label={isRTL ? 'تعديل الفاتورة' : 'Edit invoice'}
                         className="p-2 text-slate-400 hover:text-blue-600 transition-colors"
                         onClick={(e) => {
                           e.stopPropagation();
                           setEditInvoice(inv);
                         }}
                       >
-                        <Edit2 size={16} />
+                        <Edit2 size={16} aria-hidden="true" />
                       </button>
-                      <button 
+                      <button
                         title={t('delete_invoice')}
+                        aria-label={isRTL ? 'حذف الفاتورة' : 'Delete invoice'}
                         className="p-2 text-slate-400 hover:text-red-600 transition-colors"
                         onClick={(e) => {
                           e.stopPropagation();
                           handleDeleteInvoice(inv);
                         }}
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={16} aria-hidden="true" />
                       </button>
-                      <button 
+                      <button
                         className="p-2 text-slate-400 hover:text-blue-600 transition-colors"
+                        aria-label={isRTL ? 'عرض الفاتورة' : 'View invoice'}
                         onClick={(e) => {
                           e.stopPropagation();
                           setViewInvoice(inv);
                         }}
                       >
-                        <Download size={18} />
+                        <Download size={18} aria-hidden="true" />
                       </button>
                     </div>
                   </td>
@@ -540,8 +543,8 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
                             />
                          </div>
                          <div className="flex items-center justify-end col-span-2 lg:col-span-1">
-                          <button type="button" onClick={() => removeService(idx, !!editInvoice)} className="text-red-400 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg">
-                              <MinusCircle size={22}/>
+                          <button type="button" onClick={() => removeService(idx, !!editInvoice)} className="text-red-400 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg" aria-label={isRTL ? 'إزالة الخدمة' : 'Remove service'}>
+                              <MinusCircle size={22} aria-hidden="true" />
                           </button>
                          </div>
                        </div>
