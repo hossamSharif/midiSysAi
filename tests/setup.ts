@@ -30,6 +30,9 @@ vi.mock('firebase/firestore', () => ({
   query: vi.fn(),
   where: vi.fn(),
   orderBy: vi.fn(),
+  Timestamp: {
+    now: vi.fn(() => ({ toDate: () => new Date() })),
+  },
 }));
 
 // Mock localStorage

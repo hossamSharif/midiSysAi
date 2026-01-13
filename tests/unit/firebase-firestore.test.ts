@@ -3,6 +3,7 @@ import {
   getDoc,
   getDocs,
   setDoc,
+  updateDoc,
   deleteDoc,
   onSnapshot,
 } from 'firebase/firestore';
@@ -128,6 +129,40 @@ describe('Firestore Service', () => {
 
       expect(result.success).toBe(true);
       expect(result.data).toEqual([]);
+    });
+  });
+
+  describe('updateDocument', () => {
+    it('should update document successfully', async () => {
+      const mockUpdateDoc = vi.mocked(updateDoc);
+      mockUpdateDoc.mockResolvedValueOnce(undefined);
+
+      const { updateDocument } = await import('../../services/firebase/firestore');
+      const result = await updateDocument('clinic-1', 'doctors', 'doc-1', { name: 'Updated Name' });
+
+      expect(result.success).toBe(true);
+      expect(mockUpdateDoc).toHaveBeenCalled();
+    });
+
+    it('should handle update errors', async () => {
+      const mockUpdateDoc = vi.mocked(updateDoc);
+      mockUpdateDoc.mockRejectedValueOnce({ code: 'permission-denied' });
+
+      const { updateDocument } = await import('../../services/firebase/firestore');
+      const result = await updateDocument('clinic-1', 'doctors', 'doc-1', { name: 'Test' });
+
+      expect(result.success).toBe(false);
+    });
+
+    it('should return Arabic error message when specified', async () => {
+      const mockUpdateDoc = vi.mocked(updateDoc);
+      mockUpdateDoc.mockRejectedValueOnce({ code: 'permission-denied' });
+
+      const { updateDocument } = await import('../../services/firebase/firestore');
+      const result = await updateDocument('clinic-1', 'doctors', 'doc-1', { name: 'Test' }, 'ar');
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
     });
   });
 
