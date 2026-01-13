@@ -5,10 +5,12 @@ import {
   onAuthStateChanged,
   setPersistence,
 } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
 
 // Mock the config module
 vi.mock('../../services/firebase/config', () => ({
   auth: {},
+  db: {},
 }));
 
 describe('Firebase Auth Service', () => {
@@ -20,6 +22,8 @@ describe('Firebase Auth Service', () => {
     it('should call signInWithEmailAndPassword with correct params', async () => {
       const mockSignIn = vi.mocked(signInWithEmailAndPassword);
       const mockSetPersistence = vi.mocked(setPersistence);
+      const mockDoc = vi.mocked(doc);
+      const mockGetDoc = vi.mocked(getDoc);
 
       mockSetPersistence.mockResolvedValueOnce(undefined);
       mockSignIn.mockResolvedValueOnce({
@@ -32,6 +36,13 @@ describe('Firebase Auth Service', () => {
         },
       } as any);
 
+      // T023: Mock Firestore user document lookup
+      mockDoc.mockReturnValueOnce({} as any);
+      mockGetDoc.mockResolvedValueOnce({
+        exists: () => true,
+        data: () => ({ name: 'Test User', role: 'ADMIN', active: true }),
+      } as any);
+
       // Import after mocking
       const { signIn } = await import('../../services/firebase/auth');
       const result = await signIn('test@example.com', 'password123');
@@ -41,6 +52,7 @@ describe('Firebase Auth Service', () => {
       expect(result.user?.email).toBe('test@example.com');
       expect(result.user?.clinicId).toBe('clinic-1');
       expect(result.user?.role).toBe('ADMIN');
+      expect(result.user?.name).toBe('Test User');
     });
 
     it('should return error on invalid credentials', async () => {
@@ -55,6 +67,41 @@ describe('Firebase Auth Service', () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toBe('Invalid credentials. Please check your email and password.');
+    });
+
+    // T023: Test inactive user denial
+    it('should deny login for inactive users', async () => {
+      const mockSignIn = vi.mocked(signInWithEmailAndPassword);
+      const mockSetPersistence = vi.mocked(setPersistence);
+      const mockSignOut = vi.mocked(firebaseSignOut);
+      const mockDoc = vi.mocked(doc);
+      const mockGetDoc = vi.mocked(getDoc);
+
+      mockSetPersistence.mockResolvedValueOnce(undefined);
+      mockSignIn.mockResolvedValueOnce({
+        user: {
+          uid: 'test-uid',
+          email: 'test@example.com',
+          getIdTokenResult: vi.fn().mockResolvedValue({
+            claims: { clinicId: 'clinic-1', role: 'RECEPTIONIST' },
+          }),
+        },
+      } as any);
+      mockSignOut.mockResolvedValueOnce(undefined);
+
+      // Mock Firestore user document with active: false
+      mockDoc.mockReturnValueOnce({} as any);
+      mockGetDoc.mockResolvedValueOnce({
+        exists: () => true,
+        data: () => ({ name: 'Inactive User', role: 'RECEPTIONIST', active: false }),
+      } as any);
+
+      const { signIn } = await import('../../services/firebase/auth');
+      const result = await signIn('test@example.com', 'password123');
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('This account has been disabled.');
+      expect(mockSignOut).toHaveBeenCalled();
     });
 
     it('should handle network errors', async () => {

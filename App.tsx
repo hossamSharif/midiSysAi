@@ -1,14 +1,14 @@
 
 import React, { useState, useEffect } from 'react';
-import { 
-  LayoutDashboard, 
-  Users, 
-  Stethoscope, 
-  FileText, 
-  CreditCard, 
-  Settings as SettingsIcon, 
-  LogOut, 
-  Menu, 
+import {
+  LayoutDashboard,
+  Users,
+  Stethoscope,
+  FileText,
+  CreditCard,
+  Settings as SettingsIcon,
+  LogOut,
+  Menu,
   X,
   TrendingUp,
   Wallet,
@@ -22,14 +22,14 @@ import {
   Clock,
   BookOpen
 } from 'lucide-react';
-import { 
-  User, 
-  UserRole, 
-  Service, 
-  Doctor, 
-  Invoice, 
-  Expense, 
-  DoctorPayment, 
+import {
+  User,
+  UserRole,
+  Service,
+  Doctor,
+  Invoice,
+  Expense,
+  DoctorPayment,
   ClinicState,
   ClinicSettings,
   QueueItem
@@ -46,6 +46,7 @@ import QueueManager from './components/QueueManager';
 import DailyAccounts from './components/DailyAccounts';
 import NetworkStatus from './components/NetworkStatus';
 import { translations } from './translations';
+import { useAuth } from './contexts';
 
 const INITIAL_STATE: ClinicState = {
   users: [
@@ -75,10 +76,9 @@ const INITIAL_STATE: ClinicState = {
 };
 
 const App: React.FC = () => {
-  const [user, setUser] = useState<User | null>(null);
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  // T021: Use Firebase Auth via AuthContext
+  const { user: authUser, isLoading: isAuthLoading, error: authError, login, logout, clearError } = useAuth();
   const [showLogin, setShowLogin] = useState(false);
-  const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [viewInvoice, setViewInvoice] = useState<Invoice | null>(null);
@@ -106,17 +106,15 @@ const App: React.FC = () => {
 
   const isRTL = state.settings.language === 'ar';
 
-  // Check for existing auth session on mount
-  // TODO: Replace with Firebase onAuthStateChanged listener
-  useEffect(() => {
-    const checkAuthSession = async () => {
-      // Simulate auth check delay (will be replaced with Firebase)
-      await new Promise(resolve => setTimeout(resolve, 500));
-      // Currently no session persistence - user starts logged out
-      setIsAuthLoading(false);
-    };
-    checkAuthSession();
-  }, []);
+  // T021: Convert Firebase AuthUser to app User type
+  const user: User | null = authUser ? {
+    id: authUser.uid,
+    email: authUser.email || '',
+    name: authUser.name || authUser.email || 'User',
+    role: authUser.role === 'ADMIN' ? UserRole.ADMIN : UserRole.RECEPTIONIST,
+    active: authUser.active !== false,
+    password: '', // Not used with Firebase Auth
+  } : null;
 
   useEffect(() => {
     localStorage.setItem('clinic_data', JSON.stringify(state));
@@ -124,30 +122,25 @@ const App: React.FC = () => {
     document.documentElement.lang = state.settings.language;
   }, [state, isRTL]);
 
+  // T021: Use Firebase Auth for login
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setLoginError(null);
+    clearError();
     setIsLoggingIn(true);
 
     const email = (e.currentTarget.elements.namedItem('email') as HTMLInputElement).value;
     const password = (e.currentTarget.elements.namedItem('password') as HTMLInputElement).value;
 
-    // Simulate async for future Firebase integration
-    await new Promise(resolve => setTimeout(resolve, 300));
-
-    const foundUser = state.users.find(u => u.email === email && u.active);
-    if (foundUser && foundUser.password === password) {
-      setUser(foundUser);
+    const result = await login(email, password);
+    if (result.success) {
       setShowLogin(false);
-      setLoginError(null);
-    } else {
-      setLoginError(isRTL ? "بيانات غير صحيحة أو حساب غير نشط" : "Invalid credentials or inactive account.");
     }
     setIsLoggingIn(false);
   };
 
-  const handleLogout = () => {
-    setUser(null);
+  // T021: Use Firebase Auth for logout
+  const handleLogout = async () => {
+    await logout();
     setActiveTab('dashboard');
     setShowLogin(false);
   };
@@ -201,10 +194,10 @@ const App: React.FC = () => {
             <p className="text-slate-500 font-medium">{isRTL ? "سجل دخولك إلى لوحة التحكم" : "Sign in to your dashboard"}</p>
           </div>
           <form onSubmit={handleLogin} className="space-y-4">
-            {loginError && (
+            {authError && (
               <div id="login-error" className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm" role="alert" aria-live="assertive">
                 <AlertCircle size={18} className="shrink-0" aria-hidden="true" />
-                <span>{loginError}</span>
+                <span>{authError}</span>
               </div>
             )}
             <div>
@@ -217,7 +210,7 @@ const App: React.FC = () => {
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                 required
                 disabled={isLoggingIn}
-                aria-describedby={loginError ? "login-error" : undefined}
+                aria-describedby={authError ? "login-error" : undefined}
               />
             </div>
             <div>

@@ -7,14 +7,14 @@
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
-## Current Status (Iteration 452)
+## Current Status (Iteration 453)
 
 | Phase | Status | Progress |
 |-------|--------|----------|
 | Phase 1: Setup | ✅ Complete | 7/7 tasks |
 | Phase 2: Foundation | ✅ Complete | 7/7 tasks |
-| Phase 3: US1 Auth | 🔄 In Progress | 9/11 tasks (82%) |
-| Tests | ✅ Passing | 74/74 |
+| Phase 3: US1 Auth | ✅ Complete | 11/11 tasks (100%) |
+| Tests | ✅ Passing | 75/75 |
 | Build | ✅ Passing | Production ready |
 
 ### Ralph Loop Summary (Iterations 442-447)
@@ -72,32 +72,32 @@
 - **Code Reviews**: All 11 components + 2 contexts reviewed, no critical issues
 - **Status**: Code quality cycle complete, ready for feature implementation
 
-### Next Action Required
-**Implementation work needed** - T021 and T023 are feature tasks requiring code changes, not code quality improvements.
+### Phase 3 Completion Summary (Iteration 453)
+**T021 & T023 Implementation Completed:**
+- **T021**: Updated App.tsx login form to use Firebase Auth via `useAuth()` hook
+  - Replaced localStorage user lookup with `login(email, password)` from AuthContext
+  - Replaced local logout with `logout()` from AuthContext
+  - Converts Firebase AuthUser to app User type
+- **T023**: Implemented Firestore user active status verification
+  - After Firebase Auth success, queries `/clinics/{clinicId}/users/{uid}`
+  - Denies login if `active: false`, signs out user immediately
+  - Also verifies active status on session restore (onAuthChange)
+  - Added test case for inactive user denial (75 tests passing)
 
-### US1 Acceptance Criteria Gap Analysis
-- **AC1-AC4**: ✅ Covered by existing auth implementation
-- **AC5** (Inactive user denial): ⚠️ Requires T023 completion
-- **Blocking Tasks**: T021 (Login form integration), T023 (Active status check)
-
-### T021 Implementation Details
-**File**: `App.tsx` lines 127-147
-**Current**: `handleLogin()` uses localStorage user lookup
-**Required**: Replace with `useAuth().login()` from AuthContext
-**Dependencies**: AuthContext already provides `login()` method
-
-### T023 Implementation Details
-**File**: `services/firebase/auth.ts`
-**Current**: Auth returns user without Firestore validation
-**Required**: After Firebase Auth success, query `/clinics/{clinicId}/users/{uid}` to verify `active: true`
-**Dependencies**: Firestore service ready, security rules deployed
+### US1 Acceptance Criteria Status
+- **AC1** (Email/password login): ✅ Complete
+- **AC2** (Session persistence): ✅ Complete
+- **AC3** (Secure logout): ✅ Complete
+- **AC4** (Role assignment): ✅ Complete
+- **AC5** (Inactive user denial): ✅ Complete
 
 ### Test Coverage Summary
 - firebase-config.test.ts: 3 tests
-- firebase-auth.test.ts: 14 tests
+- firebase-auth.test.ts: 15 tests (including T023 inactive user denial test)
 - firebase-errors.test.ts: 26 tests
 - firebase-firestore.test.ts: 17 tests
 - firebase-hooks.test.ts: 14 tests
+- **Total**: 75 tests passing
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -162,13 +162,13 @@ Based on plan.md structure:
 - [x] T018 [US1] Implement getIdTokenResult for custom claims (clinicId, role) in services/firebase/auth.ts
 - [x] T019 [US1] Implement browserLocalPersistence for cross-session persistence in services/firebase/auth.ts
 - [x] T020 [US1] Add silent token refresh handling (FR-002a) in services/firebase/auth.ts
-- [ ] T021 [US1] Update login form component to use Firebase Auth in components/LandingPage.tsx
+- [x] T021 [US1] Update login form component to use Firebase Auth in App.tsx
 - [x] T022 [US1] Add auth error handling with user-friendly messages (invalid credentials, inactive account)
-- [ ] T023 [US1] Implement user lookup from Firestore after auth to verify active status
+- [x] T023 [US1] Implement user lookup from Firestore after auth to verify active status
 - [x] T024 [US1] Update App.tsx to show loading state during auth check
 - [x] T025 [US1] Deploy firestore.rules security rules for users collection
 
-**Checkpoint**: Staff can log in, sessions persist, logout works - US1 mostly complete (9/11 tasks)
+**Checkpoint**: Staff can log in, sessions persist, logout works, inactive users denied - US1 complete ✅
 
 ---
 

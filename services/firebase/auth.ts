@@ -7,13 +7,16 @@ import {
   User as FirebaseUser,
   AuthError,
 } from 'firebase/auth';
-import { auth } from './config';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db } from './config';
 
 export interface AuthUser {
   uid: string;
   email: string | null;
+  name?: string;
   clinicId?: string;
   role?: 'ADMIN' | 'RECEPTIONIST';
+  active?: boolean;
 }
 
 export interface AuthResult {
@@ -23,8 +26,48 @@ export interface AuthResult {
 }
 
 /**
+ * Lookup user data from Firestore and build AuthUser object
+ * Extracted helper to avoid duplication between signIn and onAuthChange
+ */
+async function lookupUserFromFirestore(
+  firebaseUser: { uid: string; email: string | null },
+  clinicId: string,
+  claimsRole?: string
+): Promise<{ user: AuthUser; isActive: boolean }> {
+  const userDocRef = doc(db, `clinics/${clinicId}/users`, firebaseUser.uid);
+  const userDoc = await getDoc(userDocRef);
+
+  if (userDoc.exists()) {
+    const userData = userDoc.data();
+    return {
+      user: {
+        uid: firebaseUser.uid,
+        email: firebaseUser.email,
+        name: userData.name as string | undefined,
+        clinicId: clinicId,
+        role: (userData.role || claimsRole) as 'ADMIN' | 'RECEPTIONIST' | undefined,
+        active: userData.active as boolean | undefined,
+      },
+      isActive: userData.active !== false,
+    };
+  }
+
+  // No Firestore doc found, return basic user
+  return {
+    user: {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email,
+      clinicId: clinicId,
+      role: claimsRole as 'ADMIN' | 'RECEPTIONIST' | undefined,
+    },
+    isActive: true, // Assume active if no doc exists
+  };
+}
+
+/**
  * Sign in with email and password
  * FR-001: System MUST authenticate users via Firebase Authentication
+ * T023: Verify active status from Firestore after auth success
  */
 export async function signIn(email: string, password: string): Promise<AuthResult> {
   try {
@@ -37,13 +80,35 @@ export async function signIn(email: string, password: string): Promise<AuthResul
     // Get custom claims for clinicId and role
     const tokenResult = await firebaseUser.getIdTokenResult();
     const claims = tokenResult.claims;
+    const clinicId = claims.clinicId as string | undefined;
 
+    // T023: Verify user is active in Firestore
+    // AC5: System MUST deny login for users marked as inactive
+    if (clinicId) {
+      const { user, isActive } = await lookupUserFromFirestore(
+        firebaseUser,
+        clinicId,
+        claims.role as string | undefined
+      );
+
+      if (!isActive) {
+        // Sign out the user since they're inactive
+        await firebaseSignOut(auth);
+        return {
+          success: false,
+          error: 'This account has been disabled.',
+        };
+      }
+
+      return { success: true, user };
+    }
+
+    // Fallback: return user with claims only (no clinicId)
     return {
       success: true,
       user: {
         uid: firebaseUser.uid,
         email: firebaseUser.email,
-        clinicId: claims.clinicId as string | undefined,
         role: claims.role as 'ADMIN' | 'RECEPTIONIST' | undefined,
       },
     };
@@ -67,6 +132,7 @@ export async function signOut(): Promise<void> {
  * Subscribe to auth state changes
  * FR-002: Automatically restore sessions on app reload
  * FR-002a: Silent token refresh without user interruption
+ * T023: Verify active status on session restore
  */
 export function onAuthChange(callback: (user: AuthUser | null) => void): () => void {
   return onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
@@ -75,11 +141,32 @@ export function onAuthChange(callback: (user: AuthUser | null) => void): () => v
         // Get fresh token with claims (handles silent refresh)
         const tokenResult = await firebaseUser.getIdTokenResult();
         const claims = tokenResult.claims;
+        const clinicId = claims.clinicId as string | undefined;
 
+        // T023: Verify user is still active in Firestore on session restore
+        if (clinicId) {
+          const { user, isActive } = await lookupUserFromFirestore(
+            firebaseUser,
+            clinicId,
+            claims.role as string | undefined
+          );
+
+          if (!isActive) {
+            // User has been deactivated, sign them out
+            await firebaseSignOut(auth);
+            callback(null);
+            return;
+          }
+
+          callback(user);
+          return;
+        }
+
+        // Fallback: return user with claims only
         callback({
           uid: firebaseUser.uid,
           email: firebaseUser.email,
-          clinicId: claims.clinicId as string | undefined,
+          clinicId: clinicId,
           role: claims.role as 'ADMIN' | 'RECEPTIONIST' | undefined,
         });
       } catch (error) {

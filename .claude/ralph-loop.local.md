@@ -1,9 +1,9 @@
 ---
 active: true
-iteration: 427
-max_iterations: 0
+iteration: 1
+max_iterations: 20
 completion_promise: null
-started_at: "2026-01-13T11:43:07Z"
+started_at: "2026-01-13T22:12:11Z"
 ---
 
-@docs/ralphIterationsTasks.md  --max-iterations 20
+@docs/ralphIterationsTasks.md
