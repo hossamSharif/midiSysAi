@@ -361,8 +361,10 @@ const Expenses: React.FC<ExpensesProps> = ({ state, setState, user, t }) => {
             </div>
             
             <form onSubmit={handleAddCategory} className="flex gap-2">
-              <input 
-                type="text" 
+              <label htmlFor="new-category-name" className="sr-only">{t('category_name')}</label>
+              <input
+                id="new-category-name"
+                type="text"
                 placeholder={t('category_name')}
                 className="flex-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all"
                 value={newCategoryName}
