@@ -323,8 +323,10 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
             />
           </div>
           <div className="relative min-w-[140px]">
-            <Filter className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-3' : 'left-3'} text-slate-400`} size={16} />
+            <label htmlFor="status-filter" className="sr-only">{isRTL ? 'فلترة حسب الحالة' : 'Filter by status'}</label>
+            <Filter className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-3' : 'left-3'} text-slate-400`} size={16} aria-hidden="true" />
             <select
+              id="status-filter"
               className={`w-full ${isRTL ? 'pr-10' : 'pl-10'} pr-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none shadow-sm transition-all appearance-none font-bold text-sm text-slate-700`}
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
