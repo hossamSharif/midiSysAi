@@ -62,7 +62,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, t, isRTL }) => 
           <div className="bg-slate-900 rounded-3xl p-2 shadow-2xl border border-slate-800 max-w-5xl mx-auto overflow-hidden">
              <div className="bg-slate-800 rounded-2xl aspect-[16/9] flex items-center justify-center">
                 <div className="text-white/20 flex flex-col items-center">
-                   <Activity size={80} className="mb-4" />
+                   <Activity size={80} className="mb-4" aria-hidden="true" />
                    <p className="font-bold text-2xl tracking-widest uppercase">Dashboard Preview</p>
                 </div>
              </div>
