@@ -299,8 +299,8 @@ const App: React.FC = () => {
           </nav>
 
           <div className="p-4 border-t border-slate-100">
-            <div className="flex items-center gap-3 px-4 py-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center">
+            <div className="flex items-center gap-3 px-4 py-3 mb-4" role="group" aria-label={isRTL ? 'معلومات المستخدم' : 'User info'}>
+              <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center" aria-hidden="true">
                 <span className="text-xs font-bold text-slate-600 uppercase">{user?.name[0]}</span>
               </div>
               <div className="flex-1 overflow-hidden">
@@ -311,9 +311,8 @@ const App: React.FC = () => {
             <button
               onClick={handleLogout}
               className="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-red-500 hover:bg-red-50 transition-colors"
-              aria-label={t('logout')}
             >
-              <LogOut size={18} />
+              <LogOut size={18} aria-hidden="true" />
               {t('logout')}
             </button>
           </div>
