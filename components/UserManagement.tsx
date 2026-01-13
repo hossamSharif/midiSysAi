@@ -60,7 +60,7 @@ const UserManagement: React.FC<{ state: ClinicState; setState: any; user: any; t
           onClick={() => setShowModal(true)} 
           className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all"
         >
-          <UserPlus size={20} /> {t('staff_member')}
+          <UserPlus size={20} aria-hidden="true" /> {t('staff_member')}
         </button>
       </div>
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
