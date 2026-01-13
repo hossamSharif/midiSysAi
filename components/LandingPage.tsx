@@ -49,7 +49,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, t, isRTL }) => 
             className="w-full sm:w-auto px-10 py-4 bg-blue-600 text-white rounded-2xl text-lg font-bold hover:bg-blue-700 transition-all shadow-xl shadow-blue-200 flex items-center justify-center gap-2"
           >
             {t('get_started')}
-            <ChevronRight size={20} className={isRTL ? 'rotate-180' : ''} />
+            <ChevronRight size={20} className={isRTL ? 'rotate-180' : ''} aria-hidden="true" />
           </button>
           <button className="w-full sm:w-auto px-10 py-4 bg-white text-slate-700 border border-slate-200 rounded-2xl text-lg font-bold hover:bg-slate-50 transition-all">
             {t('view_demo')}
