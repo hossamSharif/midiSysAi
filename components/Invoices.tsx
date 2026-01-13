@@ -449,8 +449,8 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
               <h3 className="text-2xl font-black text-slate-800 tracking-tight">
                 {editInvoice ? t('edit_invoice') : t('create_invoice')}
               </h3>
-              <button onClick={() => { setShowModal(false); setEditInvoice(null); }} className="text-slate-400 hover:text-slate-600 transition-colors">
-                <X size={28} />
+              <button onClick={() => { setShowModal(false); setEditInvoice(null); }} className="text-slate-400 hover:text-slate-600 transition-colors" aria-label={isRTL ? 'إغلاق' : 'Close'}>
+                <X size={28} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={editInvoice ? handleUpdateSubmit : handleSubmit} className="space-y-6">
@@ -610,8 +610,8 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
                   </span>
                 </div>
               </div>
-              <button onClick={() => setViewInvoice(null)} className="text-slate-400 hover:text-white transition-colors p-2 bg-white/5 rounded-xl">
-                <X size={24} />
+              <button onClick={() => setViewInvoice(null)} className="text-slate-400 hover:text-white transition-colors p-2 bg-white/5 rounded-xl" aria-label={isRTL ? 'إغلاق' : 'Close'}>
+                <X size={24} aria-hidden="true" />
               </button>
             </div>
 
