@@ -306,10 +306,16 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
       patientPhone: '',
       doctorId: newInvoice.doctorId,
       doctorName: mainDoctor?.name || '',
-      services: (newInvoice.services || []).map(s => ({
-        ...s,
-        doctorId: s.doctorId || undefined
-      })) as any,
+      services: (newInvoice.services || []).map(s => {
+        const service: any = {
+          serviceId: s.serviceId,
+          serviceName: s.serviceName,
+          price: s.price,
+          discount: s.discount,
+        };
+        if (s.doctorId) service.doctorId = s.doctorId;
+        return service;
+      }),
       totalAmount: subTotal,
       discountTotal: discountTotal,
       netAmount: netAmount,
