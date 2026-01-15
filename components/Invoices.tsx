@@ -1,10 +1,13 @@
+/**
+ * T038: Invoices.tsx updated to use Firestore CRUD via ClinicContext
+ */
 
 import React, { useState, useMemo } from 'react';
-import { 
-  Plus, 
-  Search, 
-  Download, 
-  X, 
+import {
+  Plus,
+  Search,
+  Download,
+  X,
   MinusCircle,
   FileText,
   User,
@@ -21,18 +24,32 @@ import {
   DollarSign,
   Filter
 } from 'lucide-react';
-import { ClinicState, Invoice, User as UserType, UserRole, Doctor } from '../types';
+import { Invoice, User as UserType, UserRole, Doctor } from '../types';
+import { useClinic } from '../contexts';
 
 interface InvoicesProps {
-  state: ClinicState;
-  setState: React.Dispatch<React.SetStateAction<ClinicState>>;
   user: UserType;
   t: (key: any) => string;
   viewInvoice: Invoice | null;
   setViewInvoice: (inv: Invoice | null) => void;
 }
 
-const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoice, setViewInvoice }) => {
+const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoice }) => {
+  // T038: Use ClinicContext instead of state props
+  const {
+    invoices,
+    doctors,
+    services,
+    settings,
+    balanceCash,
+    balanceBank,
+    addInvoice,
+    updateInvoice,
+    deleteInvoice: removeInvoice,
+    updateDoctor,
+    updateBalances,
+  } = useClinic();
+
   const [showModal, setShowModal] = useState(false);
   const [editInvoice, setEditInvoice] = useState<Invoice | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -45,18 +62,19 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
     paymentMethod: 'CASH',
     status: 'PAID'
   });
+  const [validationErrors, setValidationErrors] = useState<{doctor?: string; services?: string}>({});
 
-  const isRTL = state.settings.language === 'ar';
+  const isRTL = settings.language === 'ar';
   const isAdmin = user.role === UserRole.ADMIN;
 
   const filteredInvoices = useMemo(() => {
-    return state.invoices.filter(inv => {
+    return invoices.filter(inv => {
       const matchesSearch = inv.patientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
                             inv.id.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesStatus = statusFilter === 'all' || inv.status === statusFilter;
       return matchesSearch && matchesStatus;
     });
-  }, [state.invoices, searchTerm, statusFilter]);
+  }, [invoices, searchTerm, statusFilter]);
 
   const handleSelectAll = () => {
     if (selectedIds.size === filteredInvoices.length) {
@@ -74,15 +92,20 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
   };
 
   const handleAddService = (serviceId: string, isEdit: boolean = false) => {
-    const service = state.services.find(s => s.id === serviceId);
+    const service = services.find(s => s.id === serviceId);
     if (!service) return;
-    
-    const servicePayload = { 
-      serviceId: service.id, 
-      serviceName: service.name, 
-      price: service.price, 
+
+    // Clear services validation error when adding a service
+    if (validationErrors.services) {
+      setValidationErrors(prev => ({...prev, services: undefined}));
+    }
+
+    const servicePayload = {
+      serviceId: service.id,
+      serviceName: service.name,
+      price: service.price,
       discount: 0,
-      doctorId: service.doctorId 
+      doctorId: service.doctorId
     };
 
     if (isEdit && editInvoice) {
@@ -105,9 +128,9 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
         services: editInvoice.services.filter((_, i) => i !== index)
       });
     } else {
-      setNewInvoice(prev => ({ 
-        ...prev, 
-        services: prev.services?.filter((_, i) => i !== index) 
+      setNewInvoice(prev => ({
+        ...prev,
+        services: prev.services?.filter((_, i) => i !== index)
       }));
     }
   };
@@ -142,33 +165,40 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
     }
   };
 
-  const calculateCommissions = (invoice: Invoice, doctors: Doctor[]) => {
+  const calculateCommissions = (invoice: Invoice, doctorsList: Doctor[]) => {
     const earnings: Record<string, number> = {};
-    
+
     invoice.services.forEach(s => {
       const netItem = s.price - s.discount;
       const targetDoctorId = s.doctorId || invoice.doctorId;
-      const targetDoctor = doctors.find(d => d.id === targetDoctorId);
-      
+      const targetDoctor = doctorsList.find(d => d.id === targetDoctorId);
+
       if (targetDoctor) {
         const commission = (netItem * targetDoctor.commissionRate) / 100;
         earnings[targetDoctorId] = (earnings[targetDoctorId] || 0) + commission;
       }
     });
-    
+
     return earnings;
   };
 
-  const rollbackFinancials = (prev: ClinicState, invoice: Invoice) => {
-    const earningsToRollback = calculateCommissions(invoice, prev.doctors);
-    
-    const updatedDoctors = prev.doctors.map(d => {
-      const amountToRevert = earningsToRollback[d.id] || 0;
-      return { ...d, totalEarned: Math.max(0, d.totalEarned - amountToRevert) };
-    });
+  const handleDeleteInvoice = async (invoice: Invoice) => {
+    if (!confirm(t('confirm_delete_invoice'))) return;
 
-    let newCash = prev.balanceCash;
-    let newBank = prev.balanceBank;
+    // Calculate earnings to rollback
+    const earningsToRollback = calculateCommissions(invoice, doctors);
+
+    // Rollback doctor earnings
+    for (const [doctorId, amount] of Object.entries(earningsToRollback)) {
+      const doctor = doctors.find(d => d.id === doctorId);
+      if (doctor) {
+        await updateDoctor(doctorId, { totalEarned: Math.max(0, doctor.totalEarned - amount) });
+      }
+    }
+
+    // Rollback balances
+    let newCash = balanceCash;
+    let newBank = balanceBank;
 
     if (invoice.status === 'PAID') {
       if (invoice.paymentMethod === 'CASH') {
@@ -178,86 +208,100 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
       }
     }
 
-    return { updatedDoctors, newCash, newBank };
+    await updateBalances(newCash, newBank);
+    await removeInvoice(invoice.id);
   };
 
-  const handleDeleteInvoice = (invoice: Invoice) => {
-    if (!confirm(t('confirm_delete_invoice'))) return;
-
-    setState(prev => {
-      const { updatedDoctors, newCash, newBank } = rollbackFinancials(prev, invoice);
-      return {
-        ...prev,
-        invoices: prev.invoices.filter(inv => inv.id !== invoice.id),
-        doctors: updatedDoctors,
-        balanceCash: newCash,
-        balanceBank: newBank
-      };
-    });
-  };
-
-  const handleUpdateSubmit = (e: React.FormEvent) => {
+  const handleUpdateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editInvoice || !editInvoice.doctorId || !editInvoice.services.length) return;
 
-    setState(prev => {
-      const original = prev.invoices.find(inv => inv.id === editInvoice.id);
-      if (!original) return prev;
+    const original = invoices.find(inv => inv.id === editInvoice.id);
+    if (!original) return;
 
-      const { updatedDoctors: doctorsAfterRollback, newCash: cashAfterRollback, newBank: bankAfterRollback } = rollbackFinancials(prev, original);
-
-      const mainDoctor = prev.doctors.find(d => d.id === editInvoice.doctorId);
-      if (!mainDoctor) return prev;
-
-      const subTotal = editInvoice.services.reduce((acc, s) => acc + s.price, 0);
-      const discountTotal = editInvoice.services.reduce((acc, s) => acc + s.discount, 0);
-      const netAmount = subTotal - discountTotal;
-
-      const updatedInvoice: Invoice = {
-        ...editInvoice,
-        totalAmount: subTotal,
-        discountTotal: discountTotal,
-        netAmount: netAmount,
-        doctorName: mainDoctor.name
-      };
-
-      let finalCash = cashAfterRollback;
-      let finalBank = bankAfterRollback;
-      
-      if (updatedInvoice.status === 'PAID') {
-        if (updatedInvoice.paymentMethod === 'CASH') finalCash += updatedInvoice.netAmount;
-        else finalBank += updatedInvoice.netAmount;
+    // 1. Rollback original financials
+    const originalEarnings = calculateCommissions(original, doctors);
+    for (const [doctorId, amount] of Object.entries(originalEarnings)) {
+      const doctor = doctors.find(d => d.id === doctorId);
+      if (doctor) {
+        await updateDoctor(doctorId, { totalEarned: Math.max(0, doctor.totalEarned - amount) });
       }
+    }
 
-      const newEarnings = calculateCommissions(updatedInvoice, doctorsAfterRollback);
-      const finalDoctors = doctorsAfterRollback.map(d => ({
-        ...d,
-        totalEarned: d.totalEarned + (newEarnings[d.id] || 0)
-      }));
+    let cashAfterRollback = balanceCash;
+    let bankAfterRollback = balanceBank;
+    if (original.status === 'PAID') {
+      if (original.paymentMethod === 'CASH') cashAfterRollback -= original.netAmount;
+      else bankAfterRollback -= original.netAmount;
+    }
 
-      return {
-        ...prev,
-        invoices: prev.invoices.map(inv => inv.id === updatedInvoice.id ? updatedInvoice : inv),
-        doctors: finalDoctors,
-        balanceCash: finalCash,
-        balanceBank: finalBank
-      };
-    });
+    // 2. Apply new invoice
+    const mainDoctor = doctors.find(d => d.id === editInvoice.doctorId);
+    if (!mainDoctor) return;
+
+    const subTotal = editInvoice.services.reduce((acc, s) => acc + s.price, 0);
+    const discountTotal = editInvoice.services.reduce((acc, s) => acc + s.discount, 0);
+    const netAmount = subTotal - discountTotal;
+
+    const updatedInvoice: Invoice = {
+      ...editInvoice,
+      totalAmount: subTotal,
+      discountTotal: discountTotal,
+      netAmount: netAmount,
+      doctorName: mainDoctor.name
+    };
+
+    let finalCash = cashAfterRollback;
+    let finalBank = bankAfterRollback;
+
+    if (updatedInvoice.status === 'PAID') {
+      if (updatedInvoice.paymentMethod === 'CASH') finalCash += updatedInvoice.netAmount;
+      else finalBank += updatedInvoice.netAmount;
+    }
+
+    // Apply new earnings - need to refetch doctors after rollback
+    const newEarnings = calculateCommissions(updatedInvoice, doctors);
+    for (const [doctorId, amount] of Object.entries(newEarnings)) {
+      const doctor = doctors.find(d => d.id === doctorId);
+      if (doctor) {
+        // Get the rolled-back amount from earlier
+        const rolledBackAmount = originalEarnings[doctorId] || 0;
+        const currentEarned = doctor.totalEarned - rolledBackAmount;
+        await updateDoctor(doctorId, { totalEarned: currentEarned + amount });
+      }
+    }
+
+    await updateBalances(finalCash, finalBank);
+    await updateInvoice(updatedInvoice.id, updatedInvoice);
 
     setEditInvoice(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newInvoice.doctorId || !newInvoice.services?.length) return;
 
-    const mainDoctor = state.doctors.find(d => d.id === newInvoice.doctorId);
+    // Validate required fields and show error messages
+    const errors: {doctor?: string; services?: string} = {};
+    if (!newInvoice.doctorId) {
+      errors.doctor = isRTL ? 'يرجى اختيار الطبيب' : 'Please select a doctor';
+    }
+    if (!newInvoice.services?.length) {
+      errors.services = isRTL ? 'يرجى إضافة خدمة واحدة على الأقل' : 'Please add at least one service';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setValidationErrors(errors);
+      return;
+    }
+
+    setValidationErrors({});
+
+    const mainDoctor = doctors.find(d => d.id === newInvoice.doctorId);
     const subTotal = (newInvoice.services || []).reduce((acc, s) => acc + s.price, 0);
     const discountTotal = (newInvoice.services || []).reduce((acc, s) => acc + s.discount, 0);
     const netAmount = subTotal - discountTotal;
 
-    const invoice: Invoice = {
-      id: `INV-${Date.now().toString().slice(-6)}`,
+    const invoice: Omit<Invoice, 'id'> = {
       patientName: newInvoice.patientName || 'Walk-in',
       patientPhone: '',
       doctorId: newInvoice.doctorId,
@@ -276,36 +320,41 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
       receptionistId: user.id
     };
 
-    setState(prev => {
-      const newEarnings = calculateCommissions(invoice, prev.doctors);
-      const updatedDoctors = prev.doctors.map(d => ({
-        ...d,
-        totalEarned: d.totalEarned + (newEarnings[d.id] || 0)
-      }));
-      
-      let newCash = prev.balanceCash;
-      let newBank = prev.balanceBank;
+    // Add invoice first to get ID
+    const addedInvoice = await addInvoice(invoice);
+
+    if (addedInvoice) {
+      // Calculate and apply earnings
+      const fullInvoice = { ...invoice, id: `INV-${Date.now().toString().slice(-6)}` } as Invoice;
+      const newEarnings = calculateCommissions(fullInvoice, doctors);
+
+      for (const [doctorId, amount] of Object.entries(newEarnings)) {
+        const doctor = doctors.find(d => d.id === doctorId);
+        if (doctor) {
+          await updateDoctor(doctorId, { totalEarned: doctor.totalEarned + amount });
+        }
+      }
+
+      // Update balances
+      let newCash = balanceCash;
+      let newBank = balanceBank;
 
       if (invoice.status === 'PAID') {
         if (invoice.paymentMethod === 'CASH') newCash += invoice.netAmount;
         else newBank += invoice.netAmount;
       }
 
-      return {
-        ...prev,
-        invoices: [...prev.invoices, invoice],
-        doctors: updatedDoctors,
-        balanceCash: newCash,
-        balanceBank: newBank
-      };
-    });
+      await updateBalances(newCash, newBank);
+    }
+
     setShowModal(false);
     setNewInvoice({ patientName: '', doctorId: '', services: [], paymentMethod: 'CASH', status: 'PAID' });
+    setValidationErrors({});
   };
 
   const getDoctorName = (id?: string) => {
     if (!id) return null;
-    return state.doctors.find(d => d.id === id)?.name;
+    return doctors.find(d => d.id === id)?.name;
   };
 
   return (
@@ -339,7 +388,7 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
             </select>
           </div>
         </div>
-        <button 
+        <button
           onClick={() => setShowModal(true)}
           className="w-full md:w-auto flex items-center justify-center gap-2 bg-blue-600 text-white px-6 py-2.5 rounded-xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all active:scale-95"
         >
@@ -373,8 +422,8 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredInvoices.slice().reverse().map((inv) => (
-                <tr 
-                  key={inv.id} 
+                <tr
+                  key={inv.id}
                   className={`transition-colors cursor-pointer group ${selectedIds.has(inv.id) ? 'bg-blue-50/50' : 'hover:bg-slate-50/50'}`}
                   onClick={() => setViewInvoice(inv)}
                 >
@@ -396,7 +445,7 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
                       {inv.status === 'PAID' ? t('paid_status') : t('unpaid_status')}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-sm font-bold text-slate-800">{state.settings.currencySymbol}{inv.netAmount.toLocaleString()}</td>
+                  <td className="px-6 py-4 text-sm font-bold text-slate-800">{settings.currencySymbol}{inv.netAmount.toLocaleString()}</td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2">
                       <button
@@ -454,7 +503,7 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
               <h3 className="text-2xl font-black text-slate-800 tracking-tight">
                 {editInvoice ? t('edit_invoice') : t('create_invoice')}
               </h3>
-              <button onClick={() => { setShowModal(false); setEditInvoice(null); }} className="text-slate-400 hover:text-slate-600 transition-colors" aria-label={isRTL ? 'إغلاق' : 'Close'}>
+              <button onClick={() => { setShowModal(false); setEditInvoice(null); setValidationErrors({}); }} className="text-slate-400 hover:text-slate-600 transition-colors" aria-label={isRTL ? 'إغلاق' : 'Close'}>
                 <X size={28} aria-hidden="true" />
               </button>
             </div>
@@ -482,27 +531,44 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
                     <select
                       id="invoice-doctor"
                       required
-                      className={`w-full ${isRTL ? 'pr-12' : 'pl-12'} pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all appearance-none`}
+                      aria-invalid={!!validationErrors.doctor}
+                      aria-describedby={validationErrors.doctor ? "doctor-error" : undefined}
+                      className={`w-full ${isRTL ? 'pr-12' : 'pl-12'} pr-4 py-3 bg-slate-50 border ${validationErrors.doctor ? 'border-red-500' : 'border-slate-200'} rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all appearance-none`}
                       value={editInvoice ? editInvoice.doctorId : newInvoice.doctorId}
-                      onChange={(e) => editInvoice
-                        ? setEditInvoice({...editInvoice, doctorId: e.target.value})
-                        : setNewInvoice({...newInvoice, doctorId: e.target.value})}
+                      onChange={(e) => {
+                        if (validationErrors.doctor) setValidationErrors(prev => ({...prev, doctor: undefined}));
+                        editInvoice
+                          ? setEditInvoice({...editInvoice, doctorId: e.target.value})
+                          : setNewInvoice({...newInvoice, doctorId: e.target.value});
+                      }}
                     >
                       <option value="">{t('select_doctor')}</option>
-                      {state.doctors.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                      {doctors.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                     </select>
                   </div>
+                  {validationErrors.doctor && (
+                    <p id="doctor-error" className="mt-2 text-sm text-red-600 font-bold flex items-center gap-1" role="alert">
+                      <AlertCircle size={14} aria-hidden="true" />
+                      {validationErrors.doctor}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="space-y-4">
                  <h4 className="text-sm font-black text-slate-700 uppercase tracking-wide">{t('services')}</h4>
+                 {validationErrors.services && (
+                   <p id="services-error" className="text-sm text-red-600 font-bold flex items-center gap-1" role="alert">
+                     <AlertCircle size={14} aria-hidden="true" />
+                     {validationErrors.services}
+                   </p>
+                 )}
                  <div className="flex flex-wrap gap-2">
-                   {state.services.map(s => (
-                     <button 
-                       type="button" 
-                       key={s.id} 
-                       onClick={() => handleAddService(s.id, !!editInvoice)} 
+                   {services.map(s => (
+                     <button
+                       type="button"
+                       key={s.id}
+                       onClick={() => handleAddService(s.id, !!editInvoice)}
                        className="px-4 py-2 bg-blue-50 text-blue-600 rounded-xl text-xs font-black hover:bg-blue-600 hover:text-white transition-all active:scale-95 border border-blue-100"
                      >
                        + {s.name} {s.doctorId && `(${getDoctorName(s.doctorId)})`}
@@ -556,29 +622,29 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
                    ))}
                  </div>
               </div>
-              
+
               <div className="p-6 bg-slate-900 rounded-3xl space-y-6 shadow-xl shadow-slate-200">
                 <div className="flex items-center justify-between">
                   <div className="text-white">
                     <p className="text-xs font-bold uppercase tracking-widest opacity-80">{t('total_net')}</p>
                     <p className="text-3xl font-black">
-                      {state.settings.currencySymbol}
+                      {settings.currencySymbol}
                       {(editInvoice ? editInvoice.services : (newInvoice.services || [])).reduce((a,b)=>a+(b.price-b.discount),0).toLocaleString()}
                     </p>
                   </div>
                   <div className="flex gap-2">
-                    <button 
+                    <button
                       type="button"
-                      onClick={() => editInvoice 
+                      onClick={() => editInvoice
                         ? setEditInvoice({...editInvoice, status: 'PAID'})
                         : setNewInvoice({...newInvoice, status: 'PAID'})}
                       className={`px-4 py-2 rounded-xl text-xs font-black transition-all border ${ (editInvoice ? editInvoice.status : newInvoice.status) === 'PAID' ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-transparent text-slate-400 border-slate-700 hover:text-white'}`}
                     >
                       {t('paid_status')}
                     </button>
-                    <button 
+                    <button
                       type="button"
-                      onClick={() => editInvoice 
+                      onClick={() => editInvoice
                         ? setEditInvoice({...editInvoice, status: 'UNPAID'})
                         : setNewInvoice({...newInvoice, status: 'UNPAID'})}
                       className={`px-4 py-2 rounded-xl text-xs font-black transition-all border ${ (editInvoice ? editInvoice.status : newInvoice.status) === 'UNPAID' ? 'bg-amber-500 text-white border-amber-500' : 'bg-transparent text-slate-400 border-slate-700 hover:text-white'}`}
@@ -590,7 +656,7 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
               </div>
 
               <div className="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t border-slate-100">
-                <button type="button" onClick={() => { setShowModal(false); setEditInvoice(null); }} className="px-8 py-4 text-slate-500 font-black hover:bg-slate-50 rounded-2xl transition-all">{t('cancel')}</button>
+                <button type="button" onClick={() => { setShowModal(false); setEditInvoice(null); setValidationErrors({}); }} className="px-8 py-4 text-slate-500 font-black hover:bg-slate-50 rounded-2xl transition-all">{t('cancel')}</button>
                 <button type="submit" className="px-12 py-4 bg-blue-600 text-white font-black rounded-2xl shadow-xl hover:bg-blue-700 transition-all active:scale-95">{t('confirm')}</button>
               </div>
             </form>
@@ -666,7 +732,7 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
                         )}
                       </div>
                       <p className="text-md font-black text-slate-800">
-                        {state.settings.currencySymbol}{(item.price - item.discount).toLocaleString()}
+                        {settings.currencySymbol}{(item.price - item.discount).toLocaleString()}
                       </p>
                     </div>
                   ))}
@@ -677,7 +743,7 @@ const Invoices: React.FC<InvoicesProps> = ({ state, setState, user, t, viewInvoi
                  <div className="flex justify-between items-center pt-3 border-t-2 border-slate-900">
                    <span className="text-lg font-black text-slate-900 uppercase tracking-wider">{isRTL ? 'الصافي النهائي' : 'Final Net'}</span>
                    <span className="text-3xl font-black text-blue-600">
-                    {state.settings.currencySymbol}{viewInvoice.netAmount.toLocaleString()}
+                    {settings.currencySymbol}{viewInvoice.netAmount.toLocaleString()}
                    </span>
                  </div>
               </div>
