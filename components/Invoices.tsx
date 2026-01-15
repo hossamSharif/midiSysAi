@@ -26,6 +26,22 @@ import {
 } from 'lucide-react';
 import { Invoice, User as UserType, UserRole, Doctor } from '../types';
 import { useClinic } from '../contexts';
+import { Timestamp } from 'firebase/firestore';
+
+// Helper to convert Firestore Timestamp or number to Date
+const toDate = (value: Timestamp | number | any): Date => {
+  if (value instanceof Timestamp) {
+    return value.toDate();
+  }
+  if (typeof value === 'number') {
+    return new Date(value);
+  }
+  if (value && typeof value.seconds === 'number') {
+    // Handle serialized Timestamp object
+    return new Date(value.seconds * 1000);
+  }
+  return new Date();
+};
 
 interface InvoicesProps {
   user: UserType;
@@ -443,7 +459,7 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                   <td className="px-6 py-4 text-sm font-semibold text-blue-600">{inv.id}</td>
                   <td className="px-6 py-4">
                     <div className="text-sm font-medium text-slate-800">{inv.patientName}</div>
-                    <div className="text-[10px] text-slate-400 font-bold">{new Date(inv.createdAt).toLocaleDateString()}</div>
+                    <div className="text-[10px] text-slate-400 font-bold">{toDate(inv.createdAt).toLocaleDateString()}</div>
                   </td>
                   <td className="px-6 py-4 text-sm text-slate-600">{inv.doctorName}</td>
                   <td className="px-6 py-4">
@@ -714,7 +730,7 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
                     <Calendar size={12} className="text-blue-500" /> {t('date')}
                   </p>
-                  <p className="text-lg font-black text-slate-800">{new Date(viewInvoice.createdAt).toLocaleDateString()}</p>
+                  <p className="text-lg font-black text-slate-800">{toDate(viewInvoice.createdAt).toLocaleDateString()}</p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
