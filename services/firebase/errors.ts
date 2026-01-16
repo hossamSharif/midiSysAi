@@ -22,6 +22,7 @@ export type ErrorCode =
   | 'unavailable'
   | 'cancelled'
   | 'data-loss'
+  | 'failed-precondition'
   // App-specific errors
   | 'user/inactive'
   | 'user/no-clinic'
@@ -101,6 +102,10 @@ const errorMessages: Record<ErrorCode, ErrorMessages> = {
   'data-loss': {
     en: 'Data loss occurred. Please contact support.',
     ar: 'حدث فقدان للبيانات. يرجى الاتصال بالدعم.',
+  },
+  'failed-precondition': {
+    en: 'A required database index is missing. Please contact your administrator.',
+    ar: 'فهرس قاعدة البيانات المطلوب مفقود. يرجى الاتصال بالمسؤول.',
   },
 
   // App-specific errors
