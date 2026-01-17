@@ -1062,9 +1062,10 @@ export interface FirestoreQueueItem {
 
 /**
  * Convert app QueueItem to Firestore format
+ * Note: Firestore doesn't accept undefined values, so optional fields are conditionally added
  */
 function toFirestoreQueueItem(item: Omit<QueueItem, 'id'>): Omit<FirestoreQueueItem, 'id' | 'createdAt' | 'updatedAt'> {
-  return {
+  const result: Record<string, any> = {
     patientName: item.patientName,
     patientPhone: item.patientPhone,
     doctorId: item.doctorId,
@@ -1073,9 +1074,30 @@ function toFirestoreQueueItem(item: Omit<QueueItem, 'id'>): Omit<FirestoreQueueI
     priority: item.priority,
     order: (item as any).order ?? 0,
     checkInTime: Timestamp.fromMillis(item.checkInTime),
-    startTime: item.startTime ? Timestamp.fromMillis(item.startTime) : undefined,
-    endTime: item.endTime ? Timestamp.fromMillis(item.endTime) : undefined,
   };
+
+  // Only add optional timestamp fields if they have values (Firestore rejects undefined)
+  if (item.startTime) {
+    result.startTime = Timestamp.fromMillis(item.startTime);
+  }
+  if (item.endTime) {
+    result.endTime = Timestamp.fromMillis(item.endTime);
+  }
+
+  return result as Omit<FirestoreQueueItem, 'id' | 'createdAt' | 'updatedAt'>;
+}
+
+/**
+ * Safely convert a Firestore timestamp or number to milliseconds
+ * Handles Firestore Timestamp objects, numbers, and Date objects
+ */
+function toMillis(value: any): number | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value === 'number') return value;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value?.toMillis === 'function') return value.toMillis();
+  if (typeof value?.toDate === 'function') return value.toDate().getTime();
+  return undefined;
 }
 
 /**
@@ -1091,9 +1113,9 @@ export function fromFirestoreQueueItem(doc: FirestoreQueueItem): QueueItem & { o
     status: doc.status,
     priority: doc.priority,
     order: doc.order ?? 0,
-    checkInTime: doc.checkInTime?.toMillis() ?? Date.now(),
-    startTime: doc.startTime?.toMillis(),
-    endTime: doc.endTime?.toMillis(),
+    checkInTime: toMillis(doc.checkInTime) ?? Date.now(),
+    startTime: toMillis(doc.startTime),
+    endTime: toMillis(doc.endTime),
   };
 }
 
