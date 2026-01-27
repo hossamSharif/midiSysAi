@@ -1,29 +1,45 @@
+/**
+ * T042: UserManagement.tsx updated to use Firestore for user data via ClinicContext
+ */
 
 import React, { useState } from 'react';
-import { UserPlus, Mail, X, Shield, ShieldCheck, Edit2, Key } from 'lucide-react';
-import { ClinicState, UserRole, User } from '../types';
+import { UserPlus, Mail, X, Shield, ShieldCheck, Edit2, Key, Settings } from 'lucide-react';
+import { UserRole, User } from '../types';
+import { useClinic } from '../contexts';
 
-const UserManagement: React.FC<{ state: ClinicState; setState: any; user: any; t: (key: any) => string }> = ({ state, setState, user, t }) => {
+interface UserManagementProps {
+  user: User;
+  t: (key: any) => string;
+}
+
+const UserManagement: React.FC<UserManagementProps> = ({ user, t }) => {
+  // T042: Use ClinicContext instead of state props
+  const { users, settings, addUser, updateUser } = useClinic();
+
+  // T068: Role validation - only admin can manage users
+  const isAdmin = user.role === UserRole.ADMIN;
+
   const [showModal, setShowModal] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [showPermissionsModal, setShowPermissionsModal] = useState(false);
+  const [permissionsUser, setPermissionsUser] = useState<User | null>(null);
   const [staffForm, setStaffForm] = useState<any>({ name: '', email: '', role: UserRole.RECEPTIONIST, password: '' });
 
-  const isRTL = state.settings.language === 'ar';
+  const isRTL = settings.language === 'ar';
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (editingUser) {
-      setState((prev: ClinicState) => ({
-        ...prev,
-        users: prev.users.map(u => u.id === editingUser.id ? { ...u, ...staffForm } : u)
-      }));
+      await updateUser(editingUser.id, { ...staffForm });
     } else {
-      const staff: User = { 
-        id: `USR-${Date.now()}`, 
-        active: true, 
-        ...staffForm 
+      const staff: Omit<User, 'id'> = {
+        active: true,
+        name: staffForm.name,
+        email: staffForm.email,
+        role: staffForm.role,
+        password: staffForm.password
       };
-      setState((prev: ClinicState) => ({ ...prev, users: [...prev.users, staff] }));
+      await addUser(staff);
     }
     closeModal();
   };
@@ -45,23 +61,48 @@ const UserManagement: React.FC<{ state: ClinicState; setState: any; user: any; t
     setShowModal(true);
   };
 
-  const toggleStatus = (id: string) => {
-    setState((prev: any) => ({
-      ...prev,
-      users: prev.users.map((u: any) => u.id === id ? { ...u, active: !u.active } : u)
-    }));
+  const openPermissions = (u: User) => {
+    setPermissionsUser(u);
+    setShowPermissionsModal(true);
+  };
+
+  const closePermissionsModal = () => {
+    setShowPermissionsModal(false);
+    setPermissionsUser(null);
+  };
+
+  const handlePermissionToggle = async (permission: string) => {
+    if (!permissionsUser) return;
+
+    const currentPermissions = permissionsUser.permissions || {};
+    const updatedPermissions = {
+      ...currentPermissions,
+      [permission]: !currentPermissions[permission as keyof typeof currentPermissions]
+    };
+
+    await updateUser(permissionsUser.id, { permissions: updatedPermissions });
+    setPermissionsUser({ ...permissionsUser, permissions: updatedPermissions });
+  };
+
+  const toggleStatus = async (id: string) => {
+    const userToToggle = users.find(u => u.id === id);
+    if (userToToggle) {
+      await updateUser(id, { active: !userToToggle.active });
+    }
   };
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-xl font-bold text-slate-800">{t('staff')}</h2>
-        <button 
-          onClick={() => setShowModal(true)} 
-          className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all"
-        >
-          <UserPlus size={20} aria-hidden="true" /> {t('staff_member')}
-        </button>
+        {isAdmin && (
+          <button
+            onClick={() => setShowModal(true)}
+            className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all"
+          >
+            <UserPlus size={20} aria-hidden="true" /> {t('staff_member')}
+          </button>
+        )}
       </div>
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
@@ -75,7 +116,7 @@ const UserManagement: React.FC<{ state: ClinicState; setState: any; user: any; t
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {state.users.map(u => (
+              {users.map(u => (
                 <tr key={u.id} className="hover:bg-slate-50 transition-colors">
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
@@ -100,21 +141,34 @@ const UserManagement: React.FC<{ state: ClinicState; setState: any; user: any; t
                     </span>
                   </td>
                   <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => openEdit(u)}
-                        className="text-slate-400 hover:text-blue-600 transition-colors"
-                        aria-label={isRTL ? 'تعديل المستخدم' : 'Edit user'}
-                      >
-                        <Edit2 size={16} aria-hidden="true" />
-                      </button>
-                      <button 
-                        onClick={() => toggleStatus(u.id)}
-                        className="text-xs font-bold text-blue-600 hover:underline"
-                      >
-                        {u.active ? (isRTL ? 'تعطيل' : 'Deactivate') : (isRTL ? 'تنشيط' : 'Activate')}
-                      </button>
-                    </div>
+                    {isAdmin ? (
+                      <div className="flex items-center gap-3">
+                        <button
+                          onClick={() => openEdit(u)}
+                          className="text-slate-400 hover:text-blue-600 transition-colors"
+                          aria-label={isRTL ? 'تعديل المستخدم' : 'Edit user'}
+                        >
+                          <Edit2 size={16} aria-hidden="true" />
+                        </button>
+                        {u.role === UserRole.RECEPTIONIST && (
+                          <button
+                            onClick={() => openPermissions(u)}
+                            className="text-slate-400 hover:text-purple-600 transition-colors"
+                            aria-label={isRTL ? 'إدارة الصلاحيات' : 'Manage permissions'}
+                          >
+                            <Settings size={16} aria-hidden="true" />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => toggleStatus(u.id)}
+                          className="text-xs font-bold text-blue-600 hover:underline"
+                        >
+                          {u.active ? (isRTL ? 'تعطيل' : 'Deactivate') : (isRTL ? 'تنشيط' : 'Activate')}
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400">{isRTL ? 'للعرض فقط' : 'View only'}</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -181,6 +235,88 @@ const UserManagement: React.FC<{ state: ClinicState; setState: any; user: any; t
               <button type="submit" className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">{t('save')}</button>
             </div>
           </form>
+        </div>
+      )}
+      {showPermissionsModal && permissionsUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl space-y-6" dir={isRTL ? 'rtl' : 'ltr'}>
+            <div className="flex justify-between items-center">
+              <h3 className="text-xl font-bold text-slate-800">
+                {isRTL ? 'إدارة صلاحيات الموظف' : 'Manage Staff Permissions'}
+              </h3>
+              <button type="button" onClick={closePermissionsModal} className="text-slate-400" aria-label={isRTL ? 'إغلاق' : 'Close'}>
+                <X size={24} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <div className="p-4 bg-slate-50 rounded-xl">
+                <p className="text-sm font-bold text-slate-700">{permissionsUser.name}</p>
+                <p className="text-xs text-slate-500">{permissionsUser.email}</p>
+              </div>
+              <div className="space-y-2">
+                <p className="text-sm font-bold text-slate-700 mb-3">
+                  {isRTL ? 'الصلاحيات الافتراضية (دائماً متاحة):' : 'Default Access (Always Available):'}
+                </p>
+                <div className="space-y-2 mb-4">
+                  <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg border border-green-200">
+                    <span className="text-sm text-green-700">{isRTL ? 'قائمة الانتظار' : 'Queue (Waiting List)'}</span>
+                    <ShieldCheck size={16} className="text-green-600" />
+                  </div>
+                  <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg border border-green-200">
+                    <span className="text-sm text-green-700">{isRTL ? 'الفواتير' : 'Invoices'}</span>
+                    <ShieldCheck size={16} className="text-green-600" />
+                  </div>
+                </div>
+                <p className="text-sm font-bold text-slate-700 mb-3 mt-6">
+                  {isRTL ? 'صلاحيات إضافية (يمكن للمسؤول التحكم بها):' : 'Additional Permissions (Admin Controlled):'}
+                </p>
+                <div className="space-y-2">
+                  {[
+                    { key: 'dashboard', labelEn: 'Dashboard', labelAr: 'لوحة التحكم' },
+                    { key: 'dailyAccounts', labelEn: 'Daily Accounts', labelAr: 'الحسابات اليومية' },
+                    { key: 'doctors', labelEn: 'Doctors', labelAr: 'الأطباء' },
+                    { key: 'expenses', labelEn: 'Expenses', labelAr: 'المصروفات' },
+                    { key: 'services', labelEn: 'Services', labelAr: 'الخدمات' },
+                    { key: 'users', labelEn: 'Staff Management', labelAr: 'إدارة الموظفين' },
+                    { key: 'settings', labelEn: 'Settings', labelAr: 'الإعدادات' }
+                  ].map((perm) => {
+                    const isGranted = permissionsUser.permissions?.[perm.key as keyof typeof permissionsUser.permissions] || false;
+                    return (
+                      <button
+                        key={perm.key}
+                        onClick={() => handlePermissionToggle(perm.key)}
+                        className={`w-full flex items-center justify-between p-3 rounded-lg border transition-all ${
+                          isGranted
+                            ? 'bg-blue-50 border-blue-200'
+                            : 'bg-white border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className={`text-sm ${isGranted ? 'text-blue-700 font-medium' : 'text-slate-600'}`}>
+                          {isRTL ? perm.labelAr : perm.labelEn}
+                        </span>
+                        <div className={`w-12 h-6 rounded-full transition-colors relative ${
+                          isGranted ? 'bg-blue-600' : 'bg-slate-300'
+                        }`}>
+                          <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition-transform ${
+                            isGranted ? (isRTL ? 'left-0.5' : 'right-0.5') : (isRTL ? 'right-0.5' : 'left-0.5')
+                          }`}></div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <div className="flex gap-3 pt-4">
+              <button
+                type="button"
+                onClick={closePermissionsModal}
+                className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+              >
+                {isRTL ? 'تم' : 'Done'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

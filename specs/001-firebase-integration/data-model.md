@@ -81,6 +81,14 @@ interface Clinic {
 | `name` | `string` | Yes | Display name |
 | `role` | `'ADMIN' \| 'RECEPTIONIST'` | Yes | Access role |
 | `active` | `boolean` | Yes | Account enabled status |
+| `permissions` | `object` | No | Granular access permissions (RECEPTIONIST only) |
+| `permissions.dashboard` | `boolean` | No | Access to dashboard tab |
+| `permissions.dailyAccounts` | `boolean` | No | Access to daily accounts tab |
+| `permissions.doctors` | `boolean` | No | Access to doctors tab |
+| `permissions.expenses` | `boolean` | No | Access to expenses tab |
+| `permissions.services` | `boolean` | No | Access to services tab |
+| `permissions.users` | `boolean` | No | Access to staff management tab |
+| `permissions.settings` | `boolean` | No | Access to settings tab |
 | `createdAt` | `Timestamp` | Yes | Account creation date |
 | `updatedAt` | `Timestamp` | Yes | Last modification date |
 
@@ -90,10 +98,17 @@ interface Clinic {
 - `email`: Valid email format, unique within clinic
 - `name`: 1-100 characters
 - `role`: Must be 'ADMIN' or 'RECEPTIONIST'
+- `permissions`: Only applies to RECEPTIONIST role; ADMIN always has full access
+
+**Default Permissions for RECEPTIONIST**:
+- Queue (Waiting List): Always accessible
+- Invoices: Always accessible
+- All other tabs: Controlled by admin via `permissions` object
 
 **State Transitions**:
 - `active: true` → `active: false` (Deactivation - blocks login)
 - `active: false` → `active: true` (Reactivation)
+- Admin can grant/revoke individual permissions for RECEPTIONIST users
 
 **TypeScript Interface**:
 ```typescript
@@ -104,6 +119,15 @@ interface FirestoreUser {
   name: string;
   role: UserRole;
   active: boolean;
+  permissions?: {
+    dashboard?: boolean;
+    dailyAccounts?: boolean;
+    doctors?: boolean;
+    expenses?: boolean;
+    services?: boolean;
+    users?: boolean;
+    settings?: boolean;
+  };
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

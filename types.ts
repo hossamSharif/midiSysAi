@@ -37,6 +37,15 @@ export interface User {
   role: UserRole;
   active: boolean;
   password?: string;
+  permissions?: {
+    dashboard?: boolean;
+    dailyAccounts?: boolean;
+    doctors?: boolean;
+    expenses?: boolean;
+    services?: boolean;
+    users?: boolean;
+    settings?: boolean;
+  };
 }
 
 export interface Service {

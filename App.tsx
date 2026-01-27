@@ -9,15 +9,8 @@ import {
   Settings as SettingsIcon,
   LogOut,
   Menu,
-  X,
-  TrendingUp,
-  Wallet,
   Activity,
-  Plus,
-  Trash2,
-  CheckCircle,
   AlertCircle,
-  Globe,
   ArrowLeft,
   Clock,
   BookOpen
@@ -25,14 +18,7 @@ import {
 import {
   User,
   UserRole,
-  Service,
-  Doctor,
   Invoice,
-  Expense,
-  DoctorPayment,
-  ClinicState,
-  ClinicSettings,
-  QueueItem
 } from './types';
 import Dashboard from './components/Dashboard';
 import Invoices from './components/Invoices';
@@ -46,65 +32,39 @@ import QueueManager from './components/QueueManager';
 import DailyAccounts from './components/DailyAccounts';
 import NetworkStatus from './components/NetworkStatus';
 import { translations } from './translations';
-import { useAuth } from './contexts';
-
-const INITIAL_STATE: ClinicState = {
-  users: [
-    { id: '1', email: 'admin@clinic.com', name: 'Dr. Admin', role: UserRole.ADMIN, active: true, password: 'password' },
-    { id: '2', email: 'reception@clinic.com', name: 'Jane Doe', role: UserRole.RECEPTIONIST, active: true, password: 'password' }
-  ],
-  services: [
-    { id: 's1', name: 'General Consultation', description: 'Standard health checkup', price: 50 },
-    { id: 's2', name: 'Blood Test', description: 'Full CBC panel', price: 30 }
-  ],
-  doctors: [
-    { id: 'd1', name: 'Dr. Smith', specialization: 'Cardiologist', commissionRate: 20, totalEarned: 0, totalPaid: 0 },
-    { id: 'd2', name: 'Dr. Adams', specialization: 'Pediatrician', commissionRate: 15, totalEarned: 0, totalPaid: 0 }
-  ],
-  invoices: [],
-  expenses: [],
-  doctorPayments: [],
-  queue: [],
-  expenseCategories: ['utilities', 'rent', 'salaries', 'supplies', 'marketing', 'maintenance', 'miscellaneous'],
-  balanceCash: 1000,
-  balanceBank: 5000,
-  settings: {
-    language: 'en',
-    currency: 'USD',
-    currencySymbol: '$'
-  }
-};
+import { useAuth, useClinic } from './contexts';
 
 const App: React.FC = () => {
   // T021: Use Firebase Auth via AuthContext
   const { user: authUser, isLoading: isAuthLoading, error: authError, login, logout, clearError } = useAuth();
+
+  // T036-T042: Use ClinicContext for all clinic data (Firestore-backed)
+  const { settings, invoices, loading: isClinicLoading } = useClinic();
+
   const [showLogin, setShowLogin] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [viewInvoice, setViewInvoice] = useState<Invoice | null>(null);
-  const [state, setState] = useState<ClinicState>(() => {
-    try {
-      const saved = localStorage.getItem('clinic_data');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (!parsed.expenseCategories) parsed.expenseCategories = INITIAL_STATE.expenseCategories;
-        if (!parsed.queue) parsed.queue = INITIAL_STATE.queue;
-        return parsed;
-      }
-    } catch (error) {
-      // localStorage data corrupted, clear it and start fresh
-      console.error('Failed to parse clinic data from localStorage:', error);
-      localStorage.removeItem('clinic_data');
-    }
-    return INITIAL_STATE;
-  });
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-  const t = (key: keyof typeof translations.en) => {
-    return translations[state.settings.language][key] || key;
+  // Pre-auth language state (persisted to localStorage)
+  const [landingLanguage, setLandingLanguageState] = useState<'en' | 'ar'>(
+    () => (localStorage.getItem('medisys-landing-lang') as 'en' | 'ar') || 'ar'
+  );
+
+  const setLandingLanguage = (lang: 'en' | 'ar') => {
+    setLandingLanguageState(lang);
+    localStorage.setItem('medisys-landing-lang', lang);
   };
 
-  const isRTL = state.settings.language === 'ar';
+  // Use landing language for pre-auth, clinic settings for post-auth
+  const activeLanguage = authUser ? settings.language : landingLanguage;
+
+  const t = (key: keyof typeof translations.en) => {
+    return translations[activeLanguage][key] || key;
+  };
+
+  const isRTL = activeLanguage === 'ar';
 
   // T021: Convert Firebase AuthUser to app User type
   const user: User | null = authUser ? {
@@ -117,10 +77,9 @@ const App: React.FC = () => {
   } : null;
 
   useEffect(() => {
-    localStorage.setItem('clinic_data', JSON.stringify(state));
     document.documentElement.dir = isRTL ? 'rtl' : 'ltr';
-    document.documentElement.lang = state.settings.language;
-  }, [state, isRTL]);
+    document.documentElement.lang = settings.language;
+  }, [settings.language, isRTL]);
 
   // T021: Use Firebase Auth for login
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -146,15 +105,15 @@ const App: React.FC = () => {
   };
 
   const handleViewInvoiceFromHistory = (invoiceId: string) => {
-    const inv = state.invoices.find(i => i.id === invoiceId);
+    const inv = invoices.find(i => i.id === invoiceId);
     if (inv) {
       setViewInvoice(inv);
       setActiveTab('invoices');
     }
   };
 
-  // Show loading screen while checking auth state
-  if (isAuthLoading) {
+  // Show loading screen while checking auth state or loading clinic data
+  if (isAuthLoading || (authUser && isClinicLoading)) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center" dir={isRTL ? 'rtl' : 'ltr'}>
         <div className="flex flex-col items-center gap-4" role="status" aria-live="polite" aria-busy="true">
@@ -171,7 +130,7 @@ const App: React.FC = () => {
   }
 
   if (!user && !showLogin) {
-    return <LandingPage t={t} isRTL={isRTL} onLoginClick={() => setShowLogin(true)} />;
+    return <LandingPage t={t} isRTL={isRTL} onLoginClick={() => setShowLogin(true)} language={landingLanguage} onLanguageChange={setLandingLanguage} />;
   }
 
   if (!user && showLogin) {
@@ -247,18 +206,27 @@ const App: React.FC = () => {
   }
 
   const menuItems = [
-    { id: 'dashboard', label: t('dashboard'), icon: LayoutDashboard, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST] },
-    { id: 'queue', label: t('queue'), icon: Clock, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST] },
-    { id: 'daily_accounts', label: t('daily_accounts'), icon: BookOpen, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST] },
-    { id: 'invoices', label: t('invoices'), icon: FileText, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST] },
-    { id: 'doctors', label: t('doctors'), icon: Stethoscope, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST] },
-    { id: 'expenses', label: t('expenses'), icon: CreditCard, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST] },
-    { id: 'services', label: t('services'), icon: Activity, roles: [UserRole.ADMIN] },
-    { id: 'users', label: t('staff'), icon: Users, roles: [UserRole.ADMIN] },
-    { id: 'settings', label: t('settings'), icon: SettingsIcon, roles: [UserRole.ADMIN] },
+    { id: 'dashboard', label: t('dashboard'), icon: LayoutDashboard, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST], permission: 'dashboard' },
+    { id: 'queue', label: t('queue'), icon: Clock, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST], permission: null }, // Always available
+    { id: 'daily_accounts', label: t('daily_accounts'), icon: BookOpen, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST], permission: 'dailyAccounts' },
+    { id: 'invoices', label: t('invoices'), icon: FileText, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST], permission: null }, // Always available
+    { id: 'doctors', label: t('doctors'), icon: Stethoscope, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST], permission: 'doctors' },
+    { id: 'expenses', label: t('expenses'), icon: CreditCard, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST], permission: 'expenses' },
+    { id: 'services', label: t('services'), icon: Activity, roles: [UserRole.ADMIN], permission: 'services' },
+    { id: 'users', label: t('staff'), icon: Users, roles: [UserRole.ADMIN], permission: 'users' },
+    { id: 'settings', label: t('settings'), icon: SettingsIcon, roles: [UserRole.ADMIN], permission: 'settings' },
   ];
 
-  const filteredMenuItems = menuItems.filter(item => item.roles.includes(user!.role));
+  const hasPermission = (permission: string | null): boolean => {
+    if (!user) return false;
+    if (user.role === UserRole.ADMIN) return true; // Admin has all permissions
+    if (permission === null) return true; // No permission required (always available)
+    return user.permissions?.[permission as keyof typeof user.permissions] || false;
+  };
+
+  const filteredMenuItems = menuItems.filter(item =>
+    item.roles.includes(user!.role) && hasPermission(item.permission)
+  );
 
   return (
     <div className={`min-h-screen bg-slate-50 flex ${isRTL ? 'flex-row-reverse' : ''}`} dir={isRTL ? 'rtl' : 'ltr'}>
@@ -329,32 +297,28 @@ const App: React.FC = () => {
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 lg:p-8">
-          {activeTab === 'dashboard' && <Dashboard state={state} user={user!} t={t} />}
-          {activeTab === 'queue' && <QueueManager state={state} setState={setState} user={user!} t={t} />}
-          {activeTab === 'daily_accounts' && <DailyAccounts state={state} t={t} onViewInvoice={handleViewInvoiceFromHistory} />}
+          {activeTab === 'dashboard' && <Dashboard user={user!} t={t} />}
+          {activeTab === 'queue' && <QueueManager t={t} />}
+          {activeTab === 'daily_accounts' && <DailyAccounts t={t} onViewInvoice={handleViewInvoiceFromHistory} />}
           {activeTab === 'invoices' && (
-            <Invoices 
-              state={state} 
-              setState={setState} 
-              user={user!} 
-              t={t} 
-              viewInvoice={viewInvoice} 
-              setViewInvoice={setViewInvoice} 
+            <Invoices
+              user={user!}
+              t={t}
+              viewInvoice={viewInvoice}
+              setViewInvoice={setViewInvoice}
             />
           )}
           {activeTab === 'doctors' && (
-            <Doctors 
-              state={state} 
-              setState={setState} 
-              user={user!} 
-              t={t} 
+            <Doctors
+              user={user!}
+              t={t}
               onViewInvoice={handleViewInvoiceFromHistory}
             />
           )}
-          {activeTab === 'expenses' && <Expenses state={state} setState={setState} user={user!} t={t} />}
-          {activeTab === 'services' && <Services state={state} setState={setState} user={user!} t={t} />}
-          {activeTab === 'users' && <UserManagement state={state} setState={setState} user={user!} t={t} />}
-          {activeTab === 'settings' && <SettingsTab state={state} setState={setState} t={t} />}
+          {activeTab === 'expenses' && <Expenses user={user!} t={t} />}
+          {activeTab === 'services' && <Services user={user!} t={t} />}
+          {activeTab === 'users' && <UserManagement user={user!} t={t} />}
+          {activeTab === 'settings' && <SettingsTab user={user!} t={t} />}
         </main>
       </div>
 
