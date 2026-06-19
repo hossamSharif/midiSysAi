@@ -86,6 +86,14 @@ export interface Invoice {
   comments: string;
   createdAt: number;
   receptionistId: string;
+  attachments?: InvoiceAttachment[]; // multiple attached images
+  attachmentUrl?: string;   // legacy single image (read-only fallback, no longer written)
+  attachmentPath?: string;  // legacy single image storage path
+}
+
+export interface InvoiceAttachment {
+  url: string;   // Firebase Storage download URL
+  path: string;  // Storage path, kept so the file can be deleted later
 }
 
 export interface Expense {
@@ -113,6 +121,11 @@ export interface ClinicSettings {
   language: 'en' | 'ar';
   currency: string;
   currencySymbol: string;
+  clinicName?: string;
+  clinicPhone?: string;
+  clinicAddress?: string;
+  clinicEmail?: string;
+  logoUrl?: string;
 }
 
 export interface ClinicState {

@@ -22,6 +22,7 @@ import {
   Timestamp,
   WriteBatch,
   writeBatch,
+  increment,
 } from 'firebase/firestore';
 import { db } from './config';
 import { parseFirebaseError, AppError } from './errors';
@@ -123,8 +124,16 @@ export async function createDocument<T extends DocumentData>(
     const docRef = doc(collRef);
     const timestamp = Timestamp.now();
 
+    // Strip undefined values — Firestore rejects them
+    const cleanData: Record<string, any> = {};
+    for (const [key, value] of Object.entries(data as Record<string, any>)) {
+      if (value !== undefined) {
+        cleanData[key] = value;
+      }
+    }
+
     const documentData = {
-      ...data,
+      ...cleanData,
       createdAt: timestamp,
       updatedAt: timestamp,
     };
@@ -190,8 +199,16 @@ export async function updateDocument<T extends DocumentData>(
     const docRef = doc(db, getCollectionPath(clinicId, collectionName), docId);
     const timestamp = Timestamp.now();
 
+    // Strip undefined values — Firestore rejects them
+    const cleanData: Record<string, any> = {};
+    for (const [key, value] of Object.entries(data as Record<string, any>)) {
+      if (value !== undefined) {
+        cleanData[key] = value;
+      }
+    }
+
     await updateDoc(docRef, {
-      ...data,
+      ...cleanData,
       updatedAt: timestamp,
     });
 
@@ -230,10 +247,15 @@ export async function deleteDocument(
  * Subscribe to real-time updates for a collection
  * FR-006: Real-time listeners for queue collection
  */
+export interface SnapshotMetadata {
+  fromCache: boolean;
+  hasPendingWrites: boolean;
+}
+
 export function subscribeToCollection<T>(
   clinicId: string,
   collectionName: string,
-  callback: (data: T[]) => void,
+  callback: (data: T[], metadata: SnapshotMetadata) => void,
   constraints: QueryConstraint[] = [],
   onError?: (error: AppError) => void
 ): () => void {
@@ -247,7 +269,10 @@ export function subscribeToCollection<T>(
       snapshot.forEach((doc) => {
         documents.push({ id: doc.id, ...doc.data() } as T);
       });
-      callback(documents);
+      callback(documents, {
+        fromCache: snapshot.metadata.fromCache,
+        hasPendingWrites: snapshot.metadata.hasPendingWrites,
+      });
     },
     (error) => {
       if (onError) {
@@ -345,6 +370,11 @@ export interface ClinicDocument {
   expenseCategories: string[];
   balanceCash: number;
   balanceBank: number;
+  clinicName?: string;
+  clinicPhone?: string;
+  clinicAddress?: string;
+  clinicEmail?: string;
+  logoUrl?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -501,18 +531,42 @@ export function subscribeToClinicDocument(
 // -----------------------------------------------------------------------------
 
 /**
+ * Commission map entry for multi-doctor invoice support
+ * Uses server-side increment() - no need for currentEarned snapshot
+ */
+export interface CommissionEntry {
+  doctorId: string;
+  amount: number;
+}
+
+/**
  * Create an invoice with atomic updates to doctor earnings and clinic balance
  * T029: Invoice CRUD + T032: Balance calculation
+ * Uses server-side increment() to avoid stale-state race conditions
  */
 export async function createInvoiceWithBalanceUpdate(
   clinicId: string,
   invoice: Omit<Invoice, 'id'>,
-  doctor: Doctor,
-  currentBalanceCash: number,
-  currentBalanceBank: number,
+  commissions: CommissionEntry[],
+  queueItem?: Omit<QueueItem, 'id'>,
   language: 'en' | 'ar' = 'en'
 ): Promise<FirestoreResult<Invoice>> {
   try {
+    // Compute the next WAITING order BEFORE opening the batch (queries can't run
+    // inside a batch). Mirrors the logic in createQueueItem.
+    let nextQueueOrder = 0;
+    if (queueItem) {
+      const queueCollRef = collection(db, getCollectionPath(clinicId, 'queue'));
+      const waitingQuery = query(
+        queueCollRef,
+        where('status', '==', 'WAITING'),
+        orderBy('order', 'desc')
+      );
+      const waitingSnapshot = await getDocs(waitingQuery);
+      const maxOrder = waitingSnapshot.empty ? 0 : (waitingSnapshot.docs[0].data().order ?? 0);
+      nextQueueOrder = maxOrder + 1;
+    }
+
     const batch = writeBatch(db);
     const timestamp = Timestamp.now();
 
@@ -520,28 +574,45 @@ export async function createInvoiceWithBalanceUpdate(
     const invoiceRef = doc(collection(db, getCollectionPath(clinicId, 'invoices')));
     const invoiceData = {
       ...invoice,
-      createdAt: timestamp,
+      // Honor the client-supplied invoice date (user-selectable); fall back to now.
+      createdAt: typeof invoice.createdAt === 'number'
+        ? Timestamp.fromMillis(invoice.createdAt)
+        : timestamp,
     };
     batch.set(invoiceRef, invoiceData);
 
-    // 2. Update doctor's totalEarned (commission from this invoice)
-    const commission = (invoice.netAmount * doctor.commissionRate) / 100;
-    const doctorRef = doc(db, getCollectionPath(clinicId, 'doctors'), doctor.id);
-    batch.update(doctorRef, {
-      totalEarned: doctor.totalEarned + commission,
-      updatedAt: timestamp,
-    });
-
-    // 3. Update clinic balance based on payment method
-    const clinicRef = doc(db, 'clinics', clinicId);
-    if (invoice.paymentMethod === 'CASH') {
-      batch.update(clinicRef, {
-        balanceCash: currentBalanceCash + invoice.netAmount,
+    // 2. Update each doctor's totalEarned (atomic server-side increment)
+    for (const entry of commissions) {
+      const doctorRef = doc(db, getCollectionPath(clinicId, 'doctors'), entry.doctorId);
+      batch.update(doctorRef, {
+        totalEarned: increment(entry.amount),
         updatedAt: timestamp,
       });
-    } else {
-      batch.update(clinicRef, {
-        balanceBank: currentBalanceBank + invoice.netAmount,
+    }
+
+    // 3. Update clinic balance based on payment method (only if PAID)
+    if (invoice.status === 'PAID') {
+      const clinicRef = doc(db, 'clinics', clinicId);
+      if (invoice.paymentMethod === 'CASH') {
+        batch.update(clinicRef, {
+          balanceCash: increment(invoice.netAmount),
+          updatedAt: timestamp,
+        });
+      } else {
+        batch.update(clinicRef, {
+          balanceBank: increment(invoice.netAmount),
+          updatedAt: timestamp,
+        });
+      }
+    }
+
+    // 4. Add the patient to the waiting list (same batch → atomic with invoice)
+    if (queueItem) {
+      const queueRef = doc(collection(db, getCollectionPath(clinicId, 'queue')));
+      batch.set(queueRef, {
+        ...toFirestoreQueueItem(queueItem),
+        order: nextQueueOrder,
+        createdAt: timestamp,
         updatedAt: timestamp,
       });
     }
@@ -560,6 +631,147 @@ export async function createInvoiceWithBalanceUpdate(
   }
 }
 
+/**
+ * Update an invoice with atomic rollback of old commissions/balance and apply new ones
+ * Uses server-side increment() to avoid stale-state race conditions
+ */
+export async function updateInvoiceWithBalanceUpdate(
+  clinicId: string,
+  invoiceId: string,
+  updatedInvoice: Partial<Invoice>,
+  oldCommissions: CommissionEntry[],
+  newCommissions: CommissionEntry[],
+  oldInvoice: Invoice,
+  language: 'en' | 'ar' = 'en'
+): Promise<FirestoreResult<void>> {
+  try {
+    const batch = writeBatch(db);
+    const timestamp = Timestamp.now();
+
+    // 1. Update the invoice document
+    const invoiceRef = doc(db, getCollectionPath(clinicId, 'invoices'), invoiceId);
+    const invoiceUpdate: Record<string, any> = {
+      ...updatedInvoice,
+      updatedAt: timestamp,
+    };
+    // Store an edited invoice date as a Timestamp, consistent with creation.
+    if (typeof updatedInvoice.createdAt === 'number') {
+      invoiceUpdate.createdAt = Timestamp.fromMillis(updatedInvoice.createdAt);
+    }
+    batch.update(invoiceRef, invoiceUpdate);
+
+    // 2. Build a combined doctor earnings delta map
+    // Rollback old commissions, apply new ones
+    const earningsDelta: Record<string, number> = {};
+
+    for (const entry of oldCommissions) {
+      earningsDelta[entry.doctorId] = (earningsDelta[entry.doctorId] || 0) - entry.amount;
+    }
+    for (const entry of newCommissions) {
+      earningsDelta[entry.doctorId] = (earningsDelta[entry.doctorId] || 0) + entry.amount;
+    }
+
+    for (const [doctorId, delta] of Object.entries(earningsDelta)) {
+      if (delta !== 0) {
+        const doctorRef = doc(db, getCollectionPath(clinicId, 'doctors'), doctorId);
+        batch.update(doctorRef, {
+          totalEarned: increment(delta),
+          updatedAt: timestamp,
+        });
+      }
+    }
+
+    // 3. Compute balance delta: rollback old, apply new (using increment)
+    let cashDelta = 0;
+    let bankDelta = 0;
+
+    if (oldInvoice.status === 'PAID') {
+      if (oldInvoice.paymentMethod === 'CASH') cashDelta -= oldInvoice.netAmount;
+      else bankDelta -= oldInvoice.netAmount;
+    }
+
+    const newStatus = (updatedInvoice.status ?? oldInvoice.status);
+    const newNetAmount = (updatedInvoice.netAmount ?? oldInvoice.netAmount);
+    const newPaymentMethod = (updatedInvoice.paymentMethod ?? oldInvoice.paymentMethod);
+
+    if (newStatus === 'PAID') {
+      if (newPaymentMethod === 'CASH') cashDelta += newNetAmount;
+      else bankDelta += newNetAmount;
+    }
+
+    if (cashDelta !== 0 || bankDelta !== 0) {
+      const clinicRef = doc(db, 'clinics', clinicId);
+      const clinicUpdate: Record<string, any> = { updatedAt: timestamp };
+      if (cashDelta !== 0) clinicUpdate.balanceCash = increment(cashDelta);
+      if (bankDelta !== 0) clinicUpdate.balanceBank = increment(bankDelta);
+      batch.update(clinicRef, clinicUpdate);
+    }
+
+    await batch.commit();
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: parseFirebaseError(error, language),
+    };
+  }
+}
+
+/**
+ * Delete an invoice with atomic rollback of doctor earnings and clinic balance
+ * Uses server-side increment() to avoid stale-state race conditions
+ */
+export async function deleteInvoiceWithBalanceUpdate(
+  clinicId: string,
+  invoice: Invoice,
+  commissions: CommissionEntry[],
+  language: 'en' | 'ar' = 'en'
+): Promise<FirestoreResult<void>> {
+  try {
+    const batch = writeBatch(db);
+    const timestamp = Timestamp.now();
+
+    // 1. Delete the invoice
+    const invoiceRef = doc(db, getCollectionPath(clinicId, 'invoices'), invoice.id);
+    batch.delete(invoiceRef);
+
+    // 2. Rollback each doctor's earnings (atomic server-side decrement)
+    for (const entry of commissions) {
+      const doctorRef = doc(db, getCollectionPath(clinicId, 'doctors'), entry.doctorId);
+      batch.update(doctorRef, {
+        totalEarned: increment(-entry.amount),
+        updatedAt: timestamp,
+      });
+    }
+
+    // 3. Rollback clinic balance (only if invoice was PAID)
+    if (invoice.status === 'PAID') {
+      const clinicRef = doc(db, 'clinics', clinicId);
+      if (invoice.paymentMethod === 'CASH') {
+        batch.update(clinicRef, {
+          balanceCash: increment(-invoice.netAmount),
+          updatedAt: timestamp,
+        });
+      } else {
+        batch.update(clinicRef, {
+          balanceBank: increment(-invoice.netAmount),
+          updatedAt: timestamp,
+        });
+      }
+    }
+
+    await batch.commit();
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: parseFirebaseError(error, language),
+    };
+  }
+}
+
 // -----------------------------------------------------------------------------
 // T031 + T032: Doctor Payment Operations with Balance Calculation
 // -----------------------------------------------------------------------------
@@ -567,13 +779,12 @@ export async function createInvoiceWithBalanceUpdate(
 /**
  * Create a doctor payment with atomic updates to doctor totalPaid and clinic balance
  * T031: DoctorPayment CRUD + T032: Balance calculation
+ * Uses server-side increment() to avoid stale-state race conditions
  */
 export async function createDoctorPaymentWithBalanceUpdate(
   clinicId: string,
   payment: Omit<DoctorPayment, 'id'>,
-  doctor: Doctor,
-  currentBalanceCash: number,
-  currentBalanceBank: number,
+  doctorId: string,
   language: 'en' | 'ar' = 'en'
 ): Promise<FirestoreResult<DoctorPayment>> {
   try {
@@ -588,10 +799,10 @@ export async function createDoctorPaymentWithBalanceUpdate(
     };
     batch.set(paymentRef, paymentData);
 
-    // 2. Update doctor's totalPaid
-    const doctorRef = doc(db, getCollectionPath(clinicId, 'doctors'), doctor.id);
+    // 2. Update doctor's totalPaid (atomic server-side increment)
+    const doctorRef = doc(db, getCollectionPath(clinicId, 'doctors'), doctorId);
     batch.update(doctorRef, {
-      totalPaid: doctor.totalPaid + payment.amount,
+      totalPaid: increment(payment.amount),
       updatedAt: timestamp,
     });
 
@@ -599,12 +810,12 @@ export async function createDoctorPaymentWithBalanceUpdate(
     const clinicRef = doc(db, 'clinics', clinicId);
     if (payment.paymentMethod === 'CASH') {
       batch.update(clinicRef, {
-        balanceCash: currentBalanceCash - payment.amount,
+        balanceCash: increment(-payment.amount),
         updatedAt: timestamp,
       });
     } else {
       batch.update(clinicRef, {
-        balanceBank: currentBalanceBank - payment.amount,
+        balanceBank: increment(-payment.amount),
         updatedAt: timestamp,
       });
     }
@@ -625,14 +836,13 @@ export async function createDoctorPaymentWithBalanceUpdate(
 
 /**
  * Update a doctor payment (rollback old, apply new)
+ * Uses server-side increment() to avoid stale-state race conditions
  */
 export async function updateDoctorPaymentWithBalanceUpdate(
   clinicId: string,
   oldPayment: DoctorPayment,
   newPayment: DoctorPayment,
-  doctor: Doctor,
-  currentBalanceCash: number,
-  currentBalanceBank: number,
+  doctorId: string,
   language: 'en' | 'ar' = 'en'
 ): Promise<FirestoreResult<void>> {
   try {
@@ -649,38 +859,35 @@ export async function updateDoctorPaymentWithBalanceUpdate(
       updatedAt: timestamp,
     });
 
-    // 2. Calculate the difference in doctor's totalPaid
+    // 2. Calculate the difference in doctor's totalPaid (atomic increment)
     const paidDiff = newPayment.amount - oldPayment.amount;
-    const doctorRef = doc(db, getCollectionPath(clinicId, 'doctors'), doctor.id);
-    batch.update(doctorRef, {
-      totalPaid: doctor.totalPaid + paidDiff,
-      updatedAt: timestamp,
-    });
+    if (paidDiff !== 0) {
+      const doctorRef = doc(db, getCollectionPath(clinicId, 'doctors'), doctorId);
+      batch.update(doctorRef, {
+        totalPaid: increment(paidDiff),
+        updatedAt: timestamp,
+      });
+    }
 
-    // 3. Rollback old balance and apply new balance
-    let newCash = currentBalanceCash;
-    let newBank = currentBalanceBank;
+    // 3. Compute balance delta: rollback old payment, apply new payment
+    let cashDelta = 0;
+    let bankDelta = 0;
 
     // Rollback old payment
-    if (oldPayment.paymentMethod === 'CASH') {
-      newCash += oldPayment.amount;
-    } else {
-      newBank += oldPayment.amount;
-    }
+    if (oldPayment.paymentMethod === 'CASH') cashDelta += oldPayment.amount;
+    else bankDelta += oldPayment.amount;
 
     // Apply new payment
-    if (newPayment.paymentMethod === 'CASH') {
-      newCash -= newPayment.amount;
-    } else {
-      newBank -= newPayment.amount;
-    }
+    if (newPayment.paymentMethod === 'CASH') cashDelta -= newPayment.amount;
+    else bankDelta -= newPayment.amount;
 
-    const clinicRef = doc(db, 'clinics', clinicId);
-    batch.update(clinicRef, {
-      balanceCash: newCash,
-      balanceBank: newBank,
-      updatedAt: timestamp,
-    });
+    if (cashDelta !== 0 || bankDelta !== 0) {
+      const clinicRef = doc(db, 'clinics', clinicId);
+      const clinicUpdate: Record<string, any> = { updatedAt: timestamp };
+      if (cashDelta !== 0) clinicUpdate.balanceCash = increment(cashDelta);
+      if (bankDelta !== 0) clinicUpdate.balanceBank = increment(bankDelta);
+      batch.update(clinicRef, clinicUpdate);
+    }
 
     await batch.commit();
 
@@ -695,13 +902,12 @@ export async function updateDoctorPaymentWithBalanceUpdate(
 
 /**
  * Delete a doctor payment with balance rollback
+ * Uses server-side increment() to avoid stale-state race conditions
  */
 export async function deleteDoctorPaymentWithBalanceUpdate(
   clinicId: string,
   payment: DoctorPayment,
-  doctor: Doctor,
-  currentBalanceCash: number,
-  currentBalanceBank: number,
+  doctorId: string,
   language: 'en' | 'ar' = 'en'
 ): Promise<FirestoreResult<void>> {
   try {
@@ -712,10 +918,10 @@ export async function deleteDoctorPaymentWithBalanceUpdate(
     const paymentRef = doc(db, getCollectionPath(clinicId, 'doctorPayments'), payment.id);
     batch.delete(paymentRef);
 
-    // 2. Rollback doctor's totalPaid
-    const doctorRef = doc(db, getCollectionPath(clinicId, 'doctors'), doctor.id);
+    // 2. Rollback doctor's totalPaid (atomic server-side decrement)
+    const doctorRef = doc(db, getCollectionPath(clinicId, 'doctors'), doctorId);
     batch.update(doctorRef, {
-      totalPaid: doctor.totalPaid - payment.amount,
+      totalPaid: increment(-payment.amount),
       updatedAt: timestamp,
     });
 
@@ -723,12 +929,12 @@ export async function deleteDoctorPaymentWithBalanceUpdate(
     const clinicRef = doc(db, 'clinics', clinicId);
     if (payment.paymentMethod === 'CASH') {
       batch.update(clinicRef, {
-        balanceCash: currentBalanceCash + payment.amount,
+        balanceCash: increment(payment.amount),
         updatedAt: timestamp,
       });
     } else {
       batch.update(clinicRef, {
-        balanceBank: currentBalanceBank + payment.amount,
+        balanceBank: increment(payment.amount),
         updatedAt: timestamp,
       });
     }
@@ -751,12 +957,11 @@ export async function deleteDoctorPaymentWithBalanceUpdate(
 /**
  * Create an expense with balance update (if approved)
  * T030: Expense CRUD + T032: Balance calculation
+ * Uses server-side increment() to avoid stale-state race conditions
  */
 export async function createExpenseWithBalanceUpdate(
   clinicId: string,
   expense: Omit<Expense, 'id'>,
-  currentBalanceCash: number,
-  currentBalanceBank: number,
   language: 'en' | 'ar' = 'en'
 ): Promise<FirestoreResult<Expense>> {
   try {
@@ -772,17 +977,17 @@ export async function createExpenseWithBalanceUpdate(
     };
     batch.set(expenseRef, expenseData);
 
-    // 2. If approved, deduct from clinic balance
+    // 2. If approved, deduct from clinic balance (atomic server-side decrement)
     if (expense.approved) {
       const clinicRef = doc(db, 'clinics', clinicId);
       if (expense.paymentMethod === 'CASH') {
         batch.update(clinicRef, {
-          balanceCash: currentBalanceCash - expense.amount,
+          balanceCash: increment(-expense.amount),
           updatedAt: timestamp,
         });
       } else {
         batch.update(clinicRef, {
-          balanceBank: currentBalanceBank - expense.amount,
+          balanceBank: increment(-expense.amount),
           updatedAt: timestamp,
         });
       }
@@ -804,13 +1009,12 @@ export async function createExpenseWithBalanceUpdate(
 
 /**
  * Update expense approval status with balance adjustment
+ * Uses server-side increment() to avoid stale-state race conditions
  */
 export async function updateExpenseApprovalWithBalanceUpdate(
   clinicId: string,
   expense: Expense,
   newApproved: boolean,
-  currentBalanceCash: number,
-  currentBalanceBank: number,
   language: 'en' | 'ar' = 'en'
 ): Promise<FirestoreResult<void>> {
   try {
@@ -829,31 +1033,61 @@ export async function updateExpenseApprovalWithBalanceUpdate(
       updatedAt: timestamp,
     });
 
-    // 2. Adjust clinic balance
+    // 2. Adjust clinic balance (atomic server-side increment)
     const clinicRef = doc(db, 'clinics', clinicId);
-    if (newApproved) {
-      // Approving: deduct from balance
-      if (expense.paymentMethod === 'CASH') {
-        batch.update(clinicRef, {
-          balanceCash: currentBalanceCash - expense.amount,
-          updatedAt: timestamp,
-        });
-      } else {
-        batch.update(clinicRef, {
-          balanceBank: currentBalanceBank - expense.amount,
-          updatedAt: timestamp,
-        });
-      }
+    // Approving: deduct; Un-approving: add back
+    const balanceDelta = newApproved ? -expense.amount : expense.amount;
+    if (expense.paymentMethod === 'CASH') {
+      batch.update(clinicRef, {
+        balanceCash: increment(balanceDelta),
+        updatedAt: timestamp,
+      });
     } else {
-      // Un-approving: add back to balance
+      batch.update(clinicRef, {
+        balanceBank: increment(balanceDelta),
+        updatedAt: timestamp,
+      });
+    }
+
+    await batch.commit();
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: parseFirebaseError(error, language),
+    };
+  }
+}
+
+/**
+ * Delete an expense with balance rollback (if it was approved)
+ * Uses server-side increment() to avoid stale-state race conditions
+ */
+export async function deleteExpenseWithBalanceUpdate(
+  clinicId: string,
+  expense: Expense,
+  language: 'en' | 'ar' = 'en'
+): Promise<FirestoreResult<void>> {
+  try {
+    const batch = writeBatch(db);
+    const timestamp = Timestamp.now();
+
+    // 1. Delete the expense
+    const expenseRef = doc(db, getCollectionPath(clinicId, 'expenses'), expense.id);
+    batch.delete(expenseRef);
+
+    // 2. If it was approved, rollback the balance (atomic server-side increment)
+    if (expense.approved) {
+      const clinicRef = doc(db, 'clinics', clinicId);
       if (expense.paymentMethod === 'CASH') {
         batch.update(clinicRef, {
-          balanceCash: currentBalanceCash + expense.amount,
+          balanceCash: increment(expense.amount),
           updatedAt: timestamp,
         });
       } else {
         batch.update(clinicRef, {
-          balanceBank: currentBalanceBank + expense.amount,
+          balanceBank: increment(expense.amount),
           updatedAt: timestamp,
         });
       }
@@ -871,38 +1105,216 @@ export async function updateExpenseApprovalWithBalanceUpdate(
 }
 
 /**
- * Delete an expense with balance rollback (if it was approved)
+ * Update an expense with atomic balance adjustment
+ * Rolls back old balance impact, applies new balance impact
+ * Uses server-side increment() to avoid stale-state race conditions
  */
-export async function deleteExpenseWithBalanceUpdate(
+export async function updateExpenseWithBalanceUpdate(
   clinicId: string,
-  expense: Expense,
-  currentBalanceCash: number,
-  currentBalanceBank: number,
+  oldExpense: Expense,
+  updates: Partial<Expense>,
   language: 'en' | 'ar' = 'en'
 ): Promise<FirestoreResult<void>> {
   try {
     const batch = writeBatch(db);
     const timestamp = Timestamp.now();
 
-    // 1. Delete the expense
-    const expenseRef = doc(db, getCollectionPath(clinicId, 'expenses'), expense.id);
-    batch.delete(expenseRef);
+    // 1. Update the expense document
+    const expenseRef = doc(db, getCollectionPath(clinicId, 'expenses'), oldExpense.id);
+    batch.update(expenseRef, {
+      ...updates,
+      updatedAt: timestamp,
+    });
 
-    // 2. If it was approved, rollback the balance
-    if (expense.approved) {
-      const clinicRef = doc(db, 'clinics', clinicId);
-      if (expense.paymentMethod === 'CASH') {
-        batch.update(clinicRef, {
-          balanceCash: currentBalanceCash + expense.amount,
-          updatedAt: timestamp,
-        });
-      } else {
-        batch.update(clinicRef, {
-          balanceBank: currentBalanceBank + expense.amount,
-          updatedAt: timestamp,
-        });
-      }
+    // 2. Compute balance delta: rollback old, apply new (using increment)
+    let cashDelta = 0;
+    let bankDelta = 0;
+
+    // Rollback old if it was approved
+    if (oldExpense.approved) {
+      if (oldExpense.paymentMethod === 'CASH') cashDelta += oldExpense.amount;
+      else bankDelta += oldExpense.amount;
     }
+
+    // Apply new if still approved
+    const newApproved = updates.approved ?? oldExpense.approved;
+    if (newApproved) {
+      const newAmount = updates.amount ?? oldExpense.amount;
+      const newMethod = updates.paymentMethod ?? oldExpense.paymentMethod;
+      if (newMethod === 'CASH') cashDelta -= newAmount;
+      else bankDelta -= newAmount;
+    }
+
+    if (cashDelta !== 0 || bankDelta !== 0) {
+      const clinicRef = doc(db, 'clinics', clinicId);
+      const clinicUpdate: Record<string, any> = { updatedAt: timestamp };
+      if (cashDelta !== 0) clinicUpdate.balanceCash = increment(cashDelta);
+      if (bankDelta !== 0) clinicUpdate.balanceBank = increment(bankDelta);
+      batch.update(clinicRef, clinicUpdate);
+    }
+
+    await batch.commit();
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: parseFirebaseError(error, language),
+    };
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Balance Recalculation (Reconciliation)
+// Recomputes balanceCash and balanceBank from all transaction data
+// -----------------------------------------------------------------------------
+
+/**
+ * Recalculate clinic balances from source transactions.
+ * Sums: + PAID invoices, - approved expenses, - doctor payments.
+ * Writes the computed values to the clinic document.
+ */
+export async function recalculateBalances(
+  clinicId: string,
+  language: 'en' | 'ar' = 'en'
+): Promise<FirestoreResult<{ balanceCash: number; balanceBank: number }>> {
+  try {
+    // Fetch all invoices
+    const invoicesSnap = await getDocs(
+      collection(db, getCollectionPath(clinicId, 'invoices'))
+    );
+    // Fetch all approved expenses
+    const expensesSnap = await getDocs(
+      collection(db, getCollectionPath(clinicId, 'expenses'))
+    );
+    // Fetch all doctor payments
+    const paymentsSnap = await getDocs(
+      collection(db, getCollectionPath(clinicId, 'doctorPayments'))
+    );
+
+    let balanceCash = 0;
+    let balanceBank = 0;
+
+    // + PAID invoices add to balance
+    invoicesSnap.forEach((docSnap) => {
+      const inv = docSnap.data();
+      if (inv.status === 'PAID') {
+        if (inv.paymentMethod === 'CASH') {
+          balanceCash += inv.netAmount || 0;
+        } else {
+          balanceBank += inv.netAmount || 0;
+        }
+      }
+    });
+
+    // - Approved expenses subtract from balance
+    expensesSnap.forEach((docSnap) => {
+      const exp = docSnap.data();
+      if (exp.approved) {
+        if (exp.paymentMethod === 'CASH') {
+          balanceCash -= exp.amount || 0;
+        } else {
+          balanceBank -= exp.amount || 0;
+        }
+      }
+    });
+
+    // - Doctor payments subtract from balance
+    paymentsSnap.forEach((docSnap) => {
+      const pay = docSnap.data();
+      if (pay.paymentMethod === 'CASH') {
+        balanceCash -= pay.amount || 0;
+      } else {
+        balanceBank -= pay.amount || 0;
+      }
+    });
+
+    // Write the recalculated balances to the clinic document
+    const clinicRef = doc(db, 'clinics', clinicId);
+    const timestamp = Timestamp.now();
+    await setDoc(clinicRef, {
+      balanceCash,
+      balanceBank,
+      updatedAt: timestamp,
+    }, { merge: true });
+
+    return {
+      success: true,
+      data: { balanceCash, balanceBank },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: parseFirebaseError(error, language),
+    };
+  }
+}
+
+/**
+ * Recalculate all doctors' totalEarned and totalPaid from source transactions.
+ * totalEarned = sum of per-service commissions from all invoices
+ * totalPaid = sum of all doctor payments
+ */
+export async function recalculateDoctorBalances(
+  clinicId: string,
+  language: 'en' | 'ar' = 'en'
+): Promise<FirestoreResult<void>> {
+  try {
+    // Fetch all doctors
+    const doctorsSnap = await getDocs(
+      collection(db, getCollectionPath(clinicId, 'doctors'))
+    );
+    // Fetch all invoices
+    const invoicesSnap = await getDocs(
+      collection(db, getCollectionPath(clinicId, 'invoices'))
+    );
+    // Fetch all doctor payments
+    const paymentsSnap = await getDocs(
+      collection(db, getCollectionPath(clinicId, 'doctorPayments'))
+    );
+
+    // Build doctor commission rates map
+    const doctorRates: Record<string, number> = {};
+    doctorsSnap.forEach((docSnap) => {
+      const d = docSnap.data();
+      doctorRates[docSnap.id] = d.commissionRate || 0;
+    });
+
+    // Compute totalEarned per doctor from invoices
+    const earned: Record<string, number> = {};
+    invoicesSnap.forEach((docSnap) => {
+      const inv = docSnap.data();
+      const services = inv.services || [];
+      for (const s of services) {
+        const targetDoctorId = s.doctorId || inv.doctorId;
+        const rate = doctorRates[targetDoctorId];
+        if (rate !== undefined) {
+          const netItem = (s.price || 0) - (s.discount || 0);
+          const commission = (netItem * rate) / 100;
+          earned[targetDoctorId] = (earned[targetDoctorId] || 0) + commission;
+        }
+      }
+    });
+
+    // Compute totalPaid per doctor from payments
+    const paid: Record<string, number> = {};
+    paymentsSnap.forEach((docSnap) => {
+      const pay = docSnap.data();
+      paid[pay.doctorId] = (paid[pay.doctorId] || 0) + (pay.amount || 0);
+    });
+
+    // Batch update all doctors
+    const batch = writeBatch(db);
+    const timestamp = Timestamp.now();
+
+    doctorsSnap.forEach((docSnap) => {
+      const doctorRef = doc(db, getCollectionPath(clinicId, 'doctors'), docSnap.id);
+      batch.update(doctorRef, {
+        totalEarned: earned[docSnap.id] || 0,
+        totalPaid: paid[docSnap.id] || 0,
+        updatedAt: timestamp,
+      });
+    });
 
     await batch.commit();
 

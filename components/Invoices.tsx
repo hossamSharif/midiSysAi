@@ -2,7 +2,7 @@
  * T038: Invoices.tsx updated to use Firestore CRUD via ClinicContext
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   Plus,
   Search,
@@ -22,11 +22,17 @@ import {
   AlertCircle,
   MoreVertical,
   DollarSign,
-  Filter
+  Filter,
+  MessageSquare,
+  Phone,
+  Paperclip,
+  Loader2
 } from 'lucide-react';
-import { Invoice, User as UserType, UserRole, Doctor } from '../types';
-import { useClinic } from '../contexts';
+import { Invoice, InvoiceAttachment, User as UserType, UserRole, Doctor, QueueItem, QueueStatus, PriorityLevel } from '../types';
+import { useClinic, useAuth } from '../contexts';
 import { Timestamp } from 'firebase/firestore';
+import type { CommissionEntry } from '../services/firebase';
+import { uploadInvoiceAttachment, deleteInvoiceAttachment } from '../services/firebase';
 
 // Helper to convert Firestore Timestamp or number to Date
 const toDate = (value: Timestamp | number | any): Date => {
@@ -43,6 +49,13 @@ const toDate = (value: Timestamp | number | any): Date => {
   return new Date();
 };
 
+const MAX_ATTACHMENTS = 10;
+
+// Normalize an invoice's attachments to an array, upgrading a legacy single-image
+// invoice into a one-item gallery for transparent backward compatibility.
+const getAttachments = (inv?: Partial<Invoice> | null): InvoiceAttachment[] =>
+  inv?.attachments ?? (inv?.attachmentUrl ? [{ url: inv.attachmentUrl, path: inv.attachmentPath || '' }] : []);
+
 interface InvoicesProps {
   user: UserType;
   t: (key: any) => string;
@@ -57,13 +70,9 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
     doctors,
     services,
     settings,
-    balanceCash,
-    balanceBank,
-    addInvoice,
-    updateInvoice,
-    deleteInvoice: removeInvoice,
-    updateDoctor,
-    updateBalances,
+    addInvoiceAtomic,
+    updateInvoiceAtomic,
+    deleteInvoiceAtomic,
   } = useClinic();
 
   const [showModal, setShowModal] = useState(false);
@@ -73,12 +82,24 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [newInvoice, setNewInvoice] = useState<Partial<Invoice>>({
     patientName: '',
+    patientPhone: '',
     doctorId: '',
     services: [],
     paymentMethod: 'CASH',
-    status: 'PAID'
+    status: 'PAID',
+    comments: '',
+    createdAt: Date.now()
   });
+  // Priority for the waiting-list entry created alongside a new invoice
+  const [newPriority, setNewPriority] = useState<PriorityLevel>(PriorityLevel.NORMAL);
   const [validationErrors, setValidationErrors] = useState<{doctor?: string; services?: string}>({});
+  // Attachment upload flow (mirrors the clinic-logo upload in SettingsTab)
+  const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
+  const [attachmentError, setAttachmentError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const { user: authUser } = useAuth();
+  const clinicId = authUser?.clinicId;
 
   const isRTL = settings.language === 'ar';
   const isAdmin = user.role === UserRole.ADMIN;
@@ -181,8 +202,8 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
     }
   };
 
-  const calculateCommissions = (invoice: Invoice, doctorsList: Doctor[]) => {
-    const earnings: Record<string, number> = {};
+  const buildCommissions = (invoice: { services: Invoice['services']; doctorId: string }, doctorsList: Doctor[]): CommissionEntry[] => {
+    const earningsMap: Record<string, number> = {};
 
     invoice.services.forEach(s => {
       const netItem = s.price - s.discount;
@@ -191,41 +212,21 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
 
       if (targetDoctor) {
         const commission = (netItem * targetDoctor.commissionRate) / 100;
-        earnings[targetDoctorId] = (earnings[targetDoctorId] || 0) + commission;
+        earningsMap[targetDoctorId] = (earningsMap[targetDoctorId] || 0) + commission;
       }
     });
 
-    return earnings;
+    return Object.entries(earningsMap).map(([doctorId, amount]) => ({
+      doctorId,
+      amount,
+    }));
   };
 
   const handleDeleteInvoice = async (invoice: Invoice) => {
     if (!confirm(t('confirm_delete_invoice'))) return;
 
-    // Calculate earnings to rollback
-    const earningsToRollback = calculateCommissions(invoice, doctors);
-
-    // Rollback doctor earnings
-    for (const [doctorId, amount] of Object.entries(earningsToRollback)) {
-      const doctor = doctors.find(d => d.id === doctorId);
-      if (doctor) {
-        await updateDoctor(doctorId, { totalEarned: Math.max(0, doctor.totalEarned - amount) });
-      }
-    }
-
-    // Rollback balances
-    let newCash = balanceCash;
-    let newBank = balanceBank;
-
-    if (invoice.status === 'PAID') {
-      if (invoice.paymentMethod === 'CASH') {
-        newCash -= invoice.netAmount;
-      } else {
-        newBank -= invoice.netAmount;
-      }
-    }
-
-    await updateBalances(newCash, newBank);
-    await removeInvoice(invoice.id);
+    const commissions = buildCommissions(invoice, doctors);
+    await deleteInvoiceAtomic(invoice, commissions);
   };
 
   const handleUpdateSubmit = async (e: React.FormEvent) => {
@@ -235,23 +236,6 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
     const original = invoices.find(inv => inv.id === editInvoice.id);
     if (!original) return;
 
-    // 1. Rollback original financials
-    const originalEarnings = calculateCommissions(original, doctors);
-    for (const [doctorId, amount] of Object.entries(originalEarnings)) {
-      const doctor = doctors.find(d => d.id === doctorId);
-      if (doctor) {
-        await updateDoctor(doctorId, { totalEarned: Math.max(0, doctor.totalEarned - amount) });
-      }
-    }
-
-    let cashAfterRollback = balanceCash;
-    let bankAfterRollback = balanceBank;
-    if (original.status === 'PAID') {
-      if (original.paymentMethod === 'CASH') cashAfterRollback -= original.netAmount;
-      else bankAfterRollback -= original.netAmount;
-    }
-
-    // 2. Apply new invoice
     const mainDoctor = doctors.find(d => d.id === editInvoice.doctorId);
     if (!mainDoctor) return;
 
@@ -259,36 +243,28 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
     const discountTotal = editInvoice.services.reduce((acc, s) => acc + s.discount, 0);
     const netAmount = subTotal - discountTotal;
 
-    const updatedInvoice: Invoice = {
-      ...editInvoice,
+    const updatedFields: Partial<Invoice> = {
+      patientName: editInvoice.patientName,
+      doctorId: editInvoice.doctorId,
+      doctorName: mainDoctor.name,
+      services: editInvoice.services,
       totalAmount: subTotal,
       discountTotal: discountTotal,
       netAmount: netAmount,
-      doctorName: mainDoctor.name
+      paymentMethod: editInvoice.paymentMethod,
+      status: editInvoice.status,
+      comments: editInvoice.comments,
+      createdAt: editInvoice.createdAt,
+      // Persist attachments ([] clears all on the server); scrub legacy single fields.
+      attachments: getAttachments(editInvoice),
+      attachmentUrl: '',
+      attachmentPath: '',
     };
 
-    let finalCash = cashAfterRollback;
-    let finalBank = bankAfterRollback;
+    const oldCommissions = buildCommissions(original, doctors);
+    const newCommissions = buildCommissions({ ...editInvoice, ...updatedFields } as Invoice, doctors);
 
-    if (updatedInvoice.status === 'PAID') {
-      if (updatedInvoice.paymentMethod === 'CASH') finalCash += updatedInvoice.netAmount;
-      else finalBank += updatedInvoice.netAmount;
-    }
-
-    // Apply new earnings - need to refetch doctors after rollback
-    const newEarnings = calculateCommissions(updatedInvoice, doctors);
-    for (const [doctorId, amount] of Object.entries(newEarnings)) {
-      const doctor = doctors.find(d => d.id === doctorId);
-      if (doctor) {
-        // Get the rolled-back amount from earlier
-        const rolledBackAmount = originalEarnings[doctorId] || 0;
-        const currentEarned = doctor.totalEarned - rolledBackAmount;
-        await updateDoctor(doctorId, { totalEarned: currentEarned + amount });
-      }
-    }
-
-    await updateBalances(finalCash, finalBank);
-    await updateInvoice(updatedInvoice.id, updatedInvoice);
+    await updateInvoiceAtomic(editInvoice.id, updatedFields, oldCommissions, newCommissions, original);
 
     setEditInvoice(null);
   };
@@ -319,7 +295,7 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
 
     const invoice: Omit<Invoice, 'id'> = {
       patientName: newInvoice.patientName || 'Walk-in',
-      patientPhone: '',
+      patientPhone: newInvoice.patientPhone || '',
       doctorId: newInvoice.doctorId,
       doctorName: mainDoctor?.name || '',
       services: (newInvoice.services || []).map(s => {
@@ -337,46 +313,109 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
       netAmount: netAmount,
       paymentMethod: (newInvoice.paymentMethod || 'CASH') as any,
       status: (newInvoice.status || 'PAID') as any,
-      comments: '',
-      createdAt: Date.now(),
+      comments: newInvoice.comments || '',
+      createdAt: newInvoice.createdAt || Date.now(),
       receptionistId: user.id
     };
 
-    // Add invoice first to get ID
-    const addedInvoice = await addInvoice(invoice);
+    // Attach uploaded images, if any (omit when empty — Firestore rejects undefined)
+    const attachments = getAttachments(newInvoice);
+    if (attachments.length) invoice.attachments = attachments;
 
-    if (addedInvoice) {
-      // Calculate and apply earnings
-      const fullInvoice = { ...invoice, id: `INV-${Date.now().toString().slice(-6)}` } as Invoice;
-      const newEarnings = calculateCommissions(fullInvoice, doctors);
+    // Build the waiting-list entry created atomically with the invoice.
+    // Creating an invoice is the only way a patient joins the waiting list.
+    const queueItem: Omit<QueueItem, 'id'> = {
+      patientName: invoice.patientName,
+      patientPhone: invoice.patientPhone,
+      doctorId: invoice.doctorId,
+      doctorName: invoice.doctorName,
+      status: QueueStatus.WAITING,
+      priority: newPriority,
+      checkInTime: Date.now(),
+    };
 
-      for (const [doctorId, amount] of Object.entries(newEarnings)) {
-        const doctor = doctors.find(d => d.id === doctorId);
-        if (doctor) {
-          await updateDoctor(doctorId, { totalEarned: doctor.totalEarned + amount });
-        }
-      }
-
-      // Update balances
-      let newCash = balanceCash;
-      let newBank = balanceBank;
-
-      if (invoice.status === 'PAID') {
-        if (invoice.paymentMethod === 'CASH') newCash += invoice.netAmount;
-        else newBank += invoice.netAmount;
-      }
-
-      await updateBalances(newCash, newBank);
-    }
+    // Single atomic batch write: invoice + doctor commissions + balance + queue entry
+    const commissions = buildCommissions(invoice as Invoice, doctors);
+    await addInvoiceAtomic(invoice, commissions, queueItem);
 
     setShowModal(false);
-    setNewInvoice({ patientName: '', doctorId: '', services: [], paymentMethod: 'CASH', status: 'PAID' });
+    setNewInvoice({ patientName: '', patientPhone: '', doctorId: '', services: [], paymentMethod: 'CASH', status: 'PAID', comments: '', createdAt: Date.now(), attachments: [] });
+    setNewPriority(PriorityLevel.NORMAL);
+    setAttachmentError('');
     setValidationErrors({});
   };
 
   const getDoctorName = (id?: string) => {
     if (!id) return null;
     return doctors.find(d => d.id === id)?.name;
+  };
+
+  // Persist the updated attachment list onto the active form state (edit or create).
+  const setAttachments = (attachments: InvoiceAttachment[]) => {
+    if (editInvoice) {
+      setEditInvoice({ ...editInvoice, attachments });
+    } else {
+      setNewInvoice({ ...newInvoice, attachments });
+    }
+  };
+
+  // Upload one or more invoice attachment images. Uploads on select (like the logo
+  // upload in SettingsTab) so the URLs are ready when the invoice is saved.
+  const handleAttachmentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+
+    if (!clinicId) {
+      setAttachmentError(isRTL ? 'لا يوجد عيادة محددة.' : 'No clinic selected.');
+      return;
+    }
+
+    const current = getAttachments(editInvoice ?? newInvoice);
+    const remainingSlots = MAX_ATTACHMENTS - current.length;
+    if (remainingSlots <= 0) {
+      setAttachmentError(t('attachment_limit'));
+      setTimeout(() => setAttachmentError(''), 5000);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    const hitLimit = files.length > remainingSlots;
+    const toUpload = files.slice(0, remainingSlots);
+
+    setAttachmentError('');
+    setIsUploadingAttachment(true);
+    try {
+      const uploaded: InvoiceAttachment[] = [];
+      let errorMsg = '';
+      for (const file of toUpload) {
+        const result = await uploadInvoiceAttachment(clinicId, file, settings.language);
+        if (result.success && result.url && result.path) {
+          uploaded.push({ url: result.url, path: result.path });
+        } else {
+          errorMsg = result.error || (isRTL ? 'فشل رفع بعض الصور.' : 'Some images failed to upload.');
+        }
+      }
+
+      if (uploaded.length) setAttachments([...current, ...uploaded]);
+      if (!errorMsg && hitLimit) errorMsg = t('attachment_limit');
+      if (errorMsg) {
+        setAttachmentError(errorMsg);
+        setTimeout(() => setAttachmentError(''), 5000);
+      }
+    } catch (error) {
+      console.error('Attachment upload failed:', error);
+      setAttachmentError(isRTL ? 'فشل رفع الصورة.' : 'Failed to upload image.');
+      setTimeout(() => setAttachmentError(''), 5000);
+    } finally {
+      setIsUploadingAttachment(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleAttachmentRemove = async (path: string) => {
+    if (path) await deleteInvoiceAttachment(path);
+    const current = getAttachments(editInvoice ?? newInvoice);
+    setAttachments(current.filter(a => a.path !== path));
   };
 
   return (
@@ -460,6 +499,11 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                   <td className="px-6 py-4">
                     <div className="text-sm font-medium text-slate-800">{inv.patientName}</div>
                     <div className="text-[10px] text-slate-400 font-bold">{toDate(inv.createdAt).toLocaleDateString()}</div>
+                    {inv.comments && (
+                      <div className="text-[10px] text-blue-400 truncate max-w-[200px] mt-0.5" title={inv.comments}>
+                        <MessageSquare size={9} className="inline mr-1" /> {inv.comments}
+                      </div>
+                    )}
                   </td>
                   <td className="px-6 py-4 text-sm text-slate-600">{inv.doctorName}</td>
                   <td className="px-6 py-4">
@@ -467,7 +511,14 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                       {inv.status === 'PAID' ? t('paid_status') : t('unpaid_status')}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-sm font-bold text-slate-800">{settings.currencySymbol}{inv.netAmount.toLocaleString()}</td>
+                  <td className="px-6 py-4">
+                    <div className="text-sm font-bold text-slate-800">{settings.currencySymbol}{inv.netAmount.toLocaleString()}</div>
+                    {inv.discountTotal > 0 && (
+                      <div className="text-[10px] text-red-400 font-bold mt-0.5">
+                        -{settings.currencySymbol}{inv.discountTotal.toLocaleString()} {isRTL ? 'خصم' : 'disc.'}
+                      </div>
+                    )}
+                  </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2">
                       <button
@@ -476,7 +527,8 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                         className="p-2 text-slate-400 hover:text-blue-600 transition-colors"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setEditInvoice(inv);
+                          // Normalize legacy single-image invoices so edits operate on the array.
+                          setEditInvoice({ ...inv, attachments: getAttachments(inv) });
                         }}
                       >
                         <Edit2 size={16} aria-hidden="true" />
@@ -577,6 +629,58 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                 </div>
               </div>
 
+              {!editInvoice && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <label htmlFor="invoice-phone" className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('patient_phone')}</label>
+                    <div className="relative">
+                      <Phone className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400`} size={18} aria-hidden="true" />
+                      <input
+                        id="invoice-phone"
+                        type="tel"
+                        className={`w-full ${isRTL ? 'pr-12' : 'pl-12'} pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all`}
+                        value={newInvoice.patientPhone || ''}
+                        onChange={(e) => setNewInvoice({...newInvoice, patientPhone: e.target.value})}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="invoice-priority" className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('priority')}</label>
+                    <select
+                      id="invoice-priority"
+                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all appearance-none font-bold text-sm"
+                      value={newPriority}
+                      onChange={(e) => setNewPriority(e.target.value as PriorityLevel)}
+                    >
+                      <option value={PriorityLevel.NORMAL}>{t('normal')}</option>
+                      <option value={PriorityLevel.URGENT}>{t('urgent')}</option>
+                      <option value={PriorityLevel.EMERGENCY}>{t('emergency')}</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="invoice-date" className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide flex items-center gap-2">
+                  <Calendar size={16} className="text-blue-500" aria-hidden="true" />
+                  {t('invoice_date')}
+                </label>
+                <input
+                  id="invoice-date"
+                  type="date"
+                  required
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all font-bold text-sm"
+                  value={new Date((editInvoice ? editInvoice.createdAt : newInvoice.createdAt) || Date.now()).toISOString().split('T')[0]}
+                  onChange={(e) => {
+                    const ms = new Date(e.target.value).getTime();
+                    if (isNaN(ms)) return;
+                    editInvoice
+                      ? setEditInvoice({...editInvoice, createdAt: ms})
+                      : setNewInvoice({...newInvoice, createdAt: ms});
+                  }}
+                />
+              </div>
+
               <div className="space-y-4">
                  <h4 className="text-sm font-black text-slate-700 uppercase tracking-wide">{t('services')}</h4>
                  {validationErrors.services && (
@@ -645,6 +749,88 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                  </div>
               </div>
 
+              <div>
+                <label htmlFor="invoice-comments" className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide flex items-center gap-2">
+                  <MessageSquare size={16} className="text-blue-500" />
+                  {t('invoice_comments')}
+                </label>
+                <textarea
+                  id="invoice-comments"
+                  rows={3}
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm"
+                  placeholder={t('invoice_comments_placeholder')}
+                  value={editInvoice ? editInvoice.comments : newInvoice.comments}
+                  onChange={(e) => editInvoice
+                    ? setEditInvoice({...editInvoice, comments: e.target.value})
+                    : setNewInvoice({...newInvoice, comments: e.target.value})}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide flex items-center gap-2">
+                  <Paperclip size={16} className="text-blue-500" aria-hidden="true" />
+                  {t('attachment')}
+                </label>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={handleAttachmentUpload}
+                  aria-label={t('add_attachments')}
+                />
+                {(() => {
+                  const galleryAttachments = getAttachments(editInvoice ?? newInvoice);
+                  return (
+                    <>
+                      {galleryAttachments.length > 0 && (
+                        <div className="flex flex-wrap gap-3 mb-3">
+                          {galleryAttachments.map((att) => (
+                            <div key={att.path || att.url} className="relative group">
+                              <a href={att.url} target="_blank" rel="noopener noreferrer">
+                                <img
+                                  src={att.url}
+                                  alt={t('attachment')}
+                                  className="w-20 h-20 rounded-lg object-cover border border-slate-200"
+                                />
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => handleAttachmentRemove(att.path)}
+                                disabled={isUploadingAttachment}
+                                aria-label={t('remove_attachment')}
+                                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5 shadow-md hover:bg-red-600 transition-all disabled:opacity-50"
+                              >
+                                <X size={14} aria-hidden="true" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {galleryAttachments.length < MAX_ATTACHMENTS && (
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={isUploadingAttachment}
+                          className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-sm font-bold text-slate-500 hover:border-blue-400 hover:text-blue-600 transition-all disabled:opacity-50"
+                        >
+                          {isUploadingAttachment
+                            ? <><Loader2 size={18} className="animate-spin" aria-hidden="true" /> {t('attachment_uploading')}</>
+                            : <><Paperclip size={18} aria-hidden="true" /> {t('add_attachments')}</>}
+                        </button>
+                      )}
+                    </>
+                  );
+                })()}
+                {attachmentError && (
+                  <p className="mt-2 text-sm text-red-600 font-bold flex items-center gap-1" role="alert">
+                    <AlertCircle size={14} aria-hidden="true" />
+                    {attachmentError}
+                  </p>
+                )}
+              </div>
+
               <div className="p-6 bg-slate-900 rounded-3xl space-y-6 shadow-xl shadow-slate-200">
                 <div className="flex items-center justify-between">
                   <div className="text-white">
@@ -687,32 +873,42 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
       )}
 
       {viewInvoice && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
-          <div className="bg-white w-full max-w-xl rounded-[2.5rem] shadow-2xl p-0 overflow-hidden scale-in-center">
-            <div className="bg-slate-900 p-8 text-white flex justify-between items-start">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300 print:bg-white print:static print:p-0">
+          <div className="bg-white w-full max-w-xl rounded-[2.5rem] shadow-2xl p-0 overflow-hidden scale-in-center print:shadow-none print:rounded-none print:max-w-full">
+            <div className="bg-slate-900 p-8 text-white flex justify-between items-start print:bg-white print:text-slate-900 print:p-6 print:border-b print:border-slate-200">
               <div>
                 <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
-                    <Stethoscope className="text-white w-6 h-6" />
-                  </div>
-                  <span className="text-xl font-black tracking-tight">Medisys Clinic</span>
+                  {settings.logoUrl ? (
+                    <img src={settings.logoUrl} alt="" className="w-10 h-10 rounded-xl object-contain" />
+                  ) : (
+                    <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20 print:shadow-none">
+                      <Stethoscope className="text-white w-6 h-6 print:text-blue-600" />
+                    </div>
+                  )}
+                  <span className="text-xl font-black tracking-tight">{settings.clinicName || 'Medisys Clinic'}</span>
                 </div>
-                <h3 className="text-3xl font-black mb-1">{isRTL ? 'تفاصيل الفاتورة' : 'Invoice Details'}</h3>
+                {/* Print-only clinic contact info */}
+                <div className="hidden print:block text-sm text-slate-500 mb-4 space-y-0.5">
+                  {settings.clinicAddress && <p>{settings.clinicAddress}</p>}
+                  {settings.clinicPhone && <p>{settings.clinicPhone}</p>}
+                  {settings.clinicEmail && <p>{settings.clinicEmail}</p>}
+                </div>
+                <h3 className="text-3xl font-black mb-1 print:text-xl">{isRTL ? 'تفاصيل الفاتورة' : 'Invoice Details'}</h3>
                 <div className="flex items-center gap-3">
-                  <p className="text-slate-400 text-sm font-bold uppercase tracking-widest flex items-center gap-2">
+                  <p className="text-slate-400 text-sm font-bold uppercase tracking-widest flex items-center gap-2 print:text-slate-500">
                     <Hash size={14} aria-hidden="true" /> {viewInvoice.id}
                   </p>
-                  <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-tight ${viewInvoice.status === 'PAID' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}`}>
+                  <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-tight ${viewInvoice.status === 'PAID' ? 'bg-emerald-500/20 text-emerald-400 print:bg-emerald-100 print:text-emerald-700' : 'bg-amber-500/20 text-amber-400 print:bg-amber-100 print:text-amber-700'}`}>
                     {viewInvoice.status === 'PAID' ? t('paid_status') : t('unpaid_status')}
                   </span>
                 </div>
               </div>
-              <button onClick={() => setViewInvoice(null)} className="text-slate-400 hover:text-white transition-colors p-2 bg-white/5 rounded-xl" aria-label={isRTL ? 'إغلاق' : 'Close'}>
+              <button onClick={() => setViewInvoice(null)} className="text-slate-400 hover:text-white transition-colors p-2 bg-white/5 rounded-xl print:hidden" aria-label={isRTL ? 'إغلاق' : 'Close'}>
                 <X size={24} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="p-8 space-y-8">
+            <div className="p-8 space-y-8 print:p-6">
               <div className="grid grid-cols-2 gap-8">
                 <div className="space-y-1">
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
@@ -753,13 +949,51 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                           </p>
                         )}
                       </div>
-                      <p className="text-md font-black text-slate-800">
-                        {settings.currencySymbol}{(item.price - item.discount).toLocaleString()}
-                      </p>
+                      <div className="text-right">
+                        <p className="text-md font-black text-slate-800">
+                          {settings.currencySymbol}{(item.price - item.discount).toLocaleString()}
+                        </p>
+                        {item.discount > 0 && (
+                          <p className="text-[10px] text-red-400 font-bold mt-0.5">
+                            <span className="line-through text-slate-400">{settings.currencySymbol}{item.price.toLocaleString()}</span>
+                            {' '}-{settings.currencySymbol}{item.discount.toLocaleString()}
+                          </p>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
               </div>
+
+              {viewInvoice.comments && (
+                <div className="space-y-3">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <MessageSquare size={12} className="text-blue-500" /> {t('invoice_comments')}
+                  </p>
+                  <div className="p-4 bg-blue-50 rounded-2xl border border-blue-100">
+                    <p className="text-sm text-slate-700 whitespace-pre-wrap">{viewInvoice.comments}</p>
+                  </div>
+                </div>
+              )}
+
+              {getAttachments(viewInvoice).length > 0 && (
+                <div className="space-y-3">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <Paperclip size={12} className="text-blue-500" /> {t('attachment')}
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {getAttachments(viewInvoice).map((att) => (
+                      <a key={att.path || att.url} href={att.url} target="_blank" rel="noopener noreferrer" className="block">
+                        <img
+                          src={att.url}
+                          alt={t('attachment')}
+                          className="w-full h-32 object-cover rounded-2xl border border-slate-200 bg-slate-50"
+                        />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="pt-6 border-t border-slate-100 space-y-3">
                  <div className="flex justify-between items-center pt-3 border-t-2 border-slate-900">
@@ -770,7 +1004,7 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                  </div>
               </div>
 
-              <div className="flex gap-4 pt-4">
+              <div className="flex gap-4 pt-4 print:hidden">
                 <button onClick={() => setViewInvoice(null)} className="flex-1 py-4 bg-slate-100 text-slate-600 font-black rounded-2xl hover:bg-slate-200 transition-all active:scale-95">
                   {isRTL ? 'إغلاق' : 'Close'}
                 </button>
