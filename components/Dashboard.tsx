@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React from 'react';
 import {
   TrendingUp,
   Wallet,
@@ -8,7 +8,6 @@ import {
   ChevronRight,
   ArrowUpRight,
   ArrowDownRight,
-  Sparkles,
   FileText,
   Clock
 } from 'lucide-react';
@@ -21,8 +20,7 @@ import {
   AreaChart,
   Area
 } from 'recharts';
-import { User, UserRole, QueueStatus } from '../types';
-import { getFinancialInsights } from '../services/gemini';
+import { User, QueueStatus } from '../types';
 import { useClinic } from '../contexts';
 import { Timestamp } from 'firebase/firestore';
 
@@ -48,37 +46,11 @@ interface DashboardProps {
 /**
  * T035: Dashboard reads from ClinicContext (Firestore-backed)
  */
-const Dashboard: React.FC<DashboardProps> = ({ user, t }) => {
+const Dashboard: React.FC<DashboardProps> = ({ t }) => {
   // T035: Use ClinicContext instead of state props
   const { invoices, expenses, queue, settings } = useClinic();
 
-  const [aiInsight, setAiInsight] = useState<string>(t('analyzing'));
-  const [loadingInsight, setLoadingInsight] = useState(true);
-
-  // Memoize state-like object for getFinancialInsights compatibility
-  const stateForInsights = useMemo(() => ({
-    invoices,
-    expenses,
-    queue,
-    settings,
-    doctors: [],
-    services: [],
-    doctorPayments: [],
-    users: [],
-    expenseCategories: [],
-    balanceCash: 0,
-    balanceBank: 0,
-  }), [invoices, expenses, queue, settings]);
-
-  useEffect(() => {
-    const fetchInsight = async () => {
-      setLoadingInsight(true);
-      const insight = await getFinancialInsights(stateForInsights);
-      setAiInsight(insight);
-      setLoadingInsight(false);
-    };
-    fetchInsight();
-  }, [stateForInsights]);
+  // AI analysis is disabled — Gemini insights call removed.
 
   const totalRevenue = invoices.reduce((acc, inv) => acc + inv.netAmount, 0);
   const totalExpenses = expenses.filter(e => e.approved).reduce((acc, e) => acc + e.amount, 0);
@@ -124,19 +96,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, t }) => {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
-      {user.role === UserRole.ADMIN && (
-        <div className="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
-          <div className="relative z-10">
-            <div className="flex items-center gap-2 mb-2">
-              <Sparkles size={18} className="text-yellow-300 fill-yellow-300" aria-hidden="true" />
-              <h4 className="font-bold tracking-wide uppercase text-xs opacity-80">{t('ai_analysis')}</h4>
-            </div>
-            <p className={`text-lg leading-relaxed ${loadingInsight ? 'animate-pulse' : ''}`}>
-              {aiInsight}
-            </p>
-          </div>
-        </div>
-      )}
+      {/* AI analysis disabled/hidden */}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard title={t('revenue')} value={totalRevenue} icon={TrendingUp} color="bg-blue-600" />

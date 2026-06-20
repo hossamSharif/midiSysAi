@@ -1,27 +1,29 @@
+/**
+ * T040: DailyAccounts.tsx updated to read from ClinicContext (Firestore-backed)
+ */
 
 import React, { useState, useMemo } from 'react';
-import { 
-  Calendar, 
-  ArrowUpRight, 
-  ArrowDownRight, 
-  Wallet, 
-  CreditCard, 
-  FileText, 
-  User, 
-  DollarSign, 
-  Filter, 
+import {
+  Calendar,
+  ArrowUpRight,
+  ArrowDownRight,
+  Wallet,
+  CreditCard,
+  FileText,
+  User,
+  DollarSign,
+  Filter,
   ChevronDown,
   ChevronUp,
   Download,
   Clock,
-  // Fix: Added missing icons
   TrendingUp,
   ChevronRight
 } from 'lucide-react';
-import { ClinicState, Invoice, Expense, DoctorPayment } from '../types';
+import { Invoice, Expense, DoctorPayment } from '../types';
+import { useClinic } from '../contexts';
 
 interface DailyAccountsProps {
-  state: ClinicState;
   t: (key: any) => string;
   onViewInvoice: (id: string) => void;
 }
@@ -41,20 +43,23 @@ interface UnifiedTransaction {
   originalId: string;
 }
 
-const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }) => {
+const DailyAccounts: React.FC<DailyAccountsProps> = ({ t, onViewInvoice }) => {
+  // T040: Use ClinicContext instead of state props
+  const { invoices, expenses, doctorPayments, doctors, settings, balanceCash, balanceBank } = useClinic();
+
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({
     start: new Date().toISOString().split('T')[0],
     end: new Date().toISOString().split('T')[0]
   });
   const [period, setPeriod] = useState<'today' | 'yesterday' | 'last_7_days' | 'last_30_days' | 'custom'>('today');
 
-  const isRTL = state.settings.language === 'ar';
+  const isRTL = settings.language === 'ar';
 
   const handlePeriodChange = (p: typeof period) => {
     setPeriod(p);
     const end = new Date();
     const start = new Date();
-    
+
     if (p === 'today') {
       // already set
     } else if (p === 'yesterday') {
@@ -78,7 +83,7 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
     const startTime = new Date(dateRange.start).setHours(0, 0, 0, 0);
     const endTime = new Date(dateRange.end).setHours(23, 59, 59, 999);
 
-    const invoices: UnifiedTransaction[] = state.invoices
+    const invoiceTransactions: UnifiedTransaction[] = invoices
       .filter(inv => inv.createdAt >= startTime && inv.createdAt <= endTime && inv.status === 'PAID')
       .map(inv => ({
         id: `TX-INV-${inv.id}`,
@@ -92,7 +97,7 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
         originalId: inv.id
       }));
 
-    const expenses: UnifiedTransaction[] = state.expenses
+    const expenseTransactions: UnifiedTransaction[] = expenses
       .filter(exp => exp.date >= startTime && exp.date <= endTime && exp.approved)
       .map(exp => ({
         id: `TX-EXP-${exp.id}`,
@@ -105,7 +110,7 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
         originalId: exp.id
       }));
 
-    const payouts: UnifiedTransaction[] = state.doctorPayments
+    const payoutTransactions: UnifiedTransaction[] = doctorPayments
       .filter(p => p.date >= startTime && p.date <= endTime)
       .map(p => ({
         id: `TX-PAY-${p.id}`,
@@ -115,12 +120,12 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
         type: 'OUTFLOW',
         source: 'PAYOUT',
         method: p.paymentMethod,
-        patientOrDoctor: state.doctors.find(d => d.id === p.doctorId)?.name,
+        patientOrDoctor: doctors.find(d => d.id === p.doctorId)?.name,
         originalId: p.id
       }));
 
-    return [...invoices, ...expenses, ...payouts].sort((a, b) => b.date - a.date);
-  }, [state, dateRange, t]);
+    return [...invoiceTransactions, ...expenseTransactions, ...payoutTransactions].sort((a, b) => b.date - a.date);
+  }, [invoices, expenses, doctorPayments, doctors, dateRange, t]);
 
   const summary = useMemo(() => {
     let inflow = 0;
@@ -150,7 +155,7 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
       <div>
         <p className="text-slate-400 text-[10px] font-black uppercase tracking-widest">{title}</p>
         <h3 className={`text-2xl font-black ${summary.net < 0 && title === t('net_cash_flow') ? 'text-red-600' : 'text-slate-800'}`}>
-          {state.settings.currencySymbol}{value.toLocaleString()}
+          {settings.currencySymbol}{value.toLocaleString()}
         </h3>
         {subValue && <p className="text-xs text-slate-500 font-bold mt-1">{subValue}</p>}
       </div>
@@ -159,8 +164,30 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
+      {/* Print-only header with clinic info */}
+      <div className="hidden print:block print:mb-6">
+        <div className="flex items-center gap-3 mb-2">
+          {settings.logoUrl ? (
+            <img src={settings.logoUrl} alt="" className="w-10 h-10 rounded-xl object-contain" />
+          ) : (
+            <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center">
+              <FileText className="text-white w-6 h-6" />
+            </div>
+          )}
+          <span className="text-xl font-black tracking-tight">{settings.clinicName || 'Medisys Clinic'}</span>
+        </div>
+        <div className="text-sm text-slate-500 space-y-0.5 mb-4">
+          {settings.clinicAddress && <p>{settings.clinicAddress}</p>}
+          {settings.clinicPhone && <p>{settings.clinicPhone}</p>}
+          {settings.clinicEmail && <p>{settings.clinicEmail}</p>}
+        </div>
+        <h2 className="text-lg font-black text-slate-800 border-b border-slate-200 pb-2">
+          {t('daily_accounts')} - {dateRange.start} {isRTL ? 'إلى' : 'to'} {dateRange.end}
+        </h2>
+      </div>
+
       {/* Date Filters */}
-      <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm space-y-6">
+      <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm space-y-6 print:hidden">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center">
@@ -170,7 +197,7 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
           </div>
           <div className="flex flex-wrap gap-2">
             {(['today', 'yesterday', 'last_7_days', 'last_30_days'] as const).map(p => (
-              <button 
+              <button
                 key={p}
                 onClick={() => handlePeriodChange(p)}
                 className={`px-4 py-2 rounded-xl text-xs font-black transition-all ${period === p ? 'bg-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
@@ -216,15 +243,15 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
         <StatCard title={t('revenue')} value={summary.inflow} icon={ArrowUpRight} color="bg-emerald-500" />
         <StatCard title={t('total_outflow')} value={summary.outflow} icon={ArrowDownRight} color="bg-red-500" />
         <StatCard title={t('net_cash_flow')} value={summary.net} icon={TrendingUp} color="bg-blue-600" />
-        <StatCard title={t('cash_balance')} value={state.balanceCash} icon={Wallet} color="bg-amber-500" subValue={t('cash')} />
-        <StatCard title={t('bank_balance')} value={state.balanceBank} icon={CreditCard} color="bg-purple-600" subValue={t('bank')} />
+        <StatCard title={t('cash_balance')} value={balanceCash} icon={Wallet} color="bg-amber-500" subValue={t('cash')} />
+        <StatCard title={t('bank_balance')} value={balanceBank} icon={CreditCard} color="bg-purple-600" subValue={t('bank')} />
       </div>
 
       {/* Ledger Table */}
       <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-sm overflow-hidden">
         <div className="p-8 border-b border-slate-50 flex justify-between items-center">
           <h3 className="text-xl font-black text-slate-800">{t('all_transactions')}</h3>
-          <button className="flex items-center gap-2 text-sm font-bold text-blue-600 hover:underline">
+          <button onClick={() => window.print()} className="flex items-center gap-2 text-sm font-bold text-blue-600 hover:underline print:hidden">
             <Download size={18} aria-hidden="true" />
             {isRTL ? 'تصدير التقرير' : 'Export Report'}
           </button>
@@ -282,7 +309,7 @@ const DailyAccounts: React.FC<DailyAccountsProps> = ({ state, t, onViewInvoice }
                   </td>
                   <td className="px-8 py-5">
                     <p className={`text-sm font-black ${tx.type === 'INFLOW' ? 'text-emerald-600' : 'text-red-600'}`}>
-                      {tx.type === 'INFLOW' ? '+' : '-'}{state.settings.currencySymbol}{tx.amount.toLocaleString()}
+                      {tx.type === 'INFLOW' ? '+' : '-'}{settings.currencySymbol}{tx.amount.toLocaleString()}
                     </p>
                   </td>
                 </tr>

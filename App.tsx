@@ -13,7 +13,9 @@ import {
   AlertCircle,
   ArrowLeft,
   Clock,
-  BookOpen
+  BookOpen,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import {
   User,
@@ -31,6 +33,9 @@ import LandingPage from './components/LandingPage';
 import QueueManager from './components/QueueManager';
 import DailyAccounts from './components/DailyAccounts';
 import NetworkStatus from './components/NetworkStatus';
+import SyncIndicator from './components/SyncIndicator';
+import ReloadPrompt from './components/ReloadPrompt';
+import InstallPrompt from './components/InstallPrompt';
 import { translations } from './translations';
 import { useAuth, useClinic } from './contexts';
 
@@ -39,10 +44,11 @@ const App: React.FC = () => {
   const { user: authUser, isLoading: isAuthLoading, error: authError, login, logout, clearError } = useAuth();
 
   // T036-T042: Use ClinicContext for all clinic data (Firestore-backed)
-  const { settings, invoices, loading: isClinicLoading } = useClinic();
+  const { settings, invoices } = useClinic();
 
   const [showLogin, setShowLogin] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [viewInvoice, setViewInvoice] = useState<Invoice | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -112,8 +118,9 @@ const App: React.FC = () => {
     }
   };
 
-  // Show loading screen while checking auth state or loading clinic data
-  if (isAuthLoading || (authUser && isClinicLoading)) {
+  // Show loading screen only while checking auth state
+  // Clinic data loads progressively from cache — components show their own loading states
+  if (isAuthLoading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center" dir={isRTL ? 'rtl' : 'ltr'}>
         <div className="flex flex-col items-center gap-4" role="status" aria-live="polite" aria-busy="true">
@@ -165,7 +172,8 @@ const App: React.FC = () => {
                 id="email"
                 name="email"
                 type="email"
-                defaultValue="admin@clinic.com"
+                autoComplete="username"
+                placeholder="you@example.com"
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                 required
                 disabled={isLoggingIn}
@@ -174,16 +182,28 @@ const App: React.FC = () => {
             </div>
             <div>
               <label htmlFor="password" className="block text-sm font-bold text-slate-700 mb-1.5">{t('password')}</label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                defaultValue="password"
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                required
-                disabled={isLoggingIn}
-                aria-describedby={authError ? "login-error" : undefined}
-              />
+              <div className="relative">
+                <input
+                  id="password"
+                  name="password"
+                  autoComplete="current-password"
+                  type={showPassword ? 'text' : 'password'}
+                  className={`w-full ${isRTL ? 'pl-12 pr-4' : 'pr-12 pl-4'} py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all`}
+                  required
+                  disabled={isLoggingIn}
+                  aria-describedby={authError ? "login-error" : undefined}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className={`absolute inset-y-0 ${isRTL ? 'left-0 pl-3 pr-2' : 'right-0 pr-3 pl-2'} flex items-center text-slate-400 hover:text-slate-600 transition-colors`}
+                  aria-label={showPassword ? (isRTL ? 'إخفاء كلمة المرور' : 'Hide password') : (isRTL ? 'إظهار كلمة المرور' : 'Show password')}
+                  aria-pressed={showPassword}
+                  tabIndex={-1}
+                >
+                  {showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+                </button>
+              </div>
             </div>
             <button
               type="submit"
@@ -236,10 +256,14 @@ const App: React.FC = () => {
       `}>
         <div className="h-full flex flex-col">
           <div className="p-6 flex items-center gap-3">
-            <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-100">
-              <Stethoscope className="text-white w-6 h-6" aria-hidden="true" />
-            </div>
-            <span className="text-xl font-bold text-slate-800 tracking-tight">Medisys</span>
+            {settings.logoUrl ? (
+              <img src={settings.logoUrl} alt="" className="w-10 h-10 rounded-xl object-contain" />
+            ) : (
+              <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-100">
+                <Stethoscope className="text-white w-6 h-6" aria-hidden="true" />
+              </div>
+            )}
+            <span className="text-xl font-bold text-slate-800 tracking-tight">{settings.clinicName || 'Medisys'}</span>
           </div>
 
           <nav className="flex-1 px-4 py-4 space-y-1" aria-label={isRTL ? 'القائمة الرئيسية' : 'Main navigation'}>
@@ -291,8 +315,9 @@ const App: React.FC = () => {
           >
             <Menu size={24} aria-hidden="true" />
           </button>
-          <div className="flex-1 flex items-center justify-start">
+          <div className="flex-1 flex items-center justify-start gap-3">
              <h2 className="text-lg font-bold text-slate-800">{t(activeTab as any) || activeTab}</h2>
+             <SyncIndicator t={t as (key: string) => string} />
           </div>
         </header>
 
@@ -334,6 +359,8 @@ const App: React.FC = () => {
       )}
 
       <NetworkStatus t={t as (key: string) => string} isRTL={isRTL} />
+      <ReloadPrompt t={t as (key: string) => string} isRTL={isRTL} />
+      <InstallPrompt t={t as (key: string) => string} isRTL={isRTL} />
     </div>
   );
 };

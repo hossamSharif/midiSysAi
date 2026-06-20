@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { signIn, signOut, onAuthChange, type AuthUser, type AuthResult } from '../services/firebase';
+import { signIn, signOut, onAuthChange, changePassword, type AuthUser, type AuthResult } from '../services/firebase';
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -8,6 +8,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<AuthResult>;
   logout: () => Promise<void>;
   clearError: () => void;
+  changeUserPassword: (currentPassword: string, newPassword: string) => Promise<AuthResult>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -69,6 +70,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setError(null);
   };
 
+  const changeUserPassword = async (currentPassword: string, newPassword: string): Promise<AuthResult> => {
+    setError(null);
+    const result = await changePassword(currentPassword, newPassword);
+    if (!result.success && result.error) {
+      setError(result.error);
+    }
+    return result;
+  };
+
   const value: AuthContextType = {
     user,
     isLoading,
@@ -76,6 +86,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     login,
     logout,
     clearError,
+    changeUserPassword,
   };
 
   return (

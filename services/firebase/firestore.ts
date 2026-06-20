@@ -570,6 +570,12 @@ export async function createInvoiceWithBalanceUpdate(
     const batch = writeBatch(db);
     const timestamp = Timestamp.now();
 
+    // Pre-allocate the queue ref (if any) so the invoice can store a direct link
+    // back to its waiting-list entry. Both writes commit in the same batch below.
+    const queueRef = queueItem
+      ? doc(collection(db, getCollectionPath(clinicId, 'queue')))
+      : null;
+
     // 1. Create the invoice
     const invoiceRef = doc(collection(db, getCollectionPath(clinicId, 'invoices')));
     const invoiceData = {
@@ -578,6 +584,8 @@ export async function createInvoiceWithBalanceUpdate(
       createdAt: typeof invoice.createdAt === 'number'
         ? Timestamp.fromMillis(invoice.createdAt)
         : timestamp,
+      // Link to the companion queue entry so the invoice list can manage it directly.
+      ...(queueRef ? { queueItemId: queueRef.id } : {}),
     };
     batch.set(invoiceRef, invoiceData);
 
@@ -607,8 +615,7 @@ export async function createInvoiceWithBalanceUpdate(
     }
 
     // 4. Add the patient to the waiting list (same batch → atomic with invoice)
-    if (queueItem) {
-      const queueRef = doc(collection(db, getCollectionPath(clinicId, 'queue')));
+    if (queueItem && queueRef) {
       batch.set(queueRef, {
         ...toFirestoreQueueItem(queueItem),
         order: nextQueueOrder,

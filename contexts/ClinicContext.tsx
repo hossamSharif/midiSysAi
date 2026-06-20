@@ -16,6 +16,7 @@ import {
   Expense,
   DoctorPayment,
   QueueItem,
+  QueueStatus,
   ClinicSettings,
   User,
 } from '../types';
@@ -38,6 +39,8 @@ import {
   deleteExpenseWithBalanceUpdate,
   recalculateBalances,
   recalculateDoctorBalances,
+  updateQueueItemStatus as updateQueueItemStatusFn,
+  batchUpdateQueueOrder as batchUpdateQueueOrderFn,
 } from '../services/firebase';
 
 interface ClinicContextType {
@@ -91,6 +94,8 @@ interface ClinicContextType {
   addQueueItem: (item: Omit<QueueItem, 'id'>) => Promise<boolean>;
   updateQueueItem: (id: string, item: Partial<QueueItem>) => Promise<boolean>;
   deleteQueueItem: (id: string) => Promise<boolean>;
+  setQueueStatus: (id: string, status: QueueStatus) => Promise<boolean>;
+  reorderQueueItems: (orderUpdates: Array<{ id: string; order: number }>) => Promise<boolean>;
 
   addUser: (user: Omit<User, 'id'>) => Promise<boolean>;
   updateUser: (id: string, user: Partial<User>) => Promise<boolean>;
@@ -304,6 +309,21 @@ export const ClinicProvider: React.FC<ClinicProviderProps> = ({ children }) => {
     return result.success;
   };
 
+  // Change a queue entry's status using the dedicated service so startTime/endTime
+  // timestamps are set correctly (the generic update does not handle them).
+  const setQueueStatus = async (id: string, status: QueueStatus): Promise<boolean> => {
+    if (!clinicId) return false;
+    const result = await updateQueueItemStatusFn(clinicId, id, status, settings.language);
+    return result.success;
+  };
+
+  // Persist a reordering of waiting-list entries via a single atomic batch write.
+  const reorderQueueItems = async (orderUpdates: Array<{ id: string; order: number }>): Promise<boolean> => {
+    if (!clinicId || orderUpdates.length === 0) return false;
+    const result = await batchUpdateQueueOrderFn(clinicId, orderUpdates, settings.language);
+    return result.success;
+  };
+
   // T042: User CRUD operations
   const addUser = async (user: Omit<User, 'id'>): Promise<boolean> => {
     const result = await userMutation.create(user);
@@ -463,6 +483,8 @@ export const ClinicProvider: React.FC<ClinicProviderProps> = ({ children }) => {
     addQueueItem,
     updateQueueItem,
     deleteQueueItem,
+    setQueueStatus,
+    reorderQueueItems,
     addUser,
     updateUser,
     // Atomic composite operations

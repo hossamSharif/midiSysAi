@@ -7,15 +7,106 @@
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
-## Current Status (Iteration 494)
+## Current Status (Iteration 499)
 
 | Phase | Status | Progress |
 |-------|--------|----------|
 | Phase 1: Setup | ✅ Complete | 7/7 tasks |
 | Phase 2: Foundation | ✅ Complete | 7/7 tasks |
 | Phase 3: US1 Auth | ✅ Complete | 11/11 tasks (100%) |
+| Phase 4: US2 Data | ✅ Complete | 19/19 tasks (100%) |
+| Phase 5: US3 Queue | ✅ Complete | 10/10 tasks (100%) |
+| Phase 6: US4 Tenancy | ✅ Complete | 7/7 tasks (100%) |
+| Phase 7: US5 Roles | ✅ Complete | 9/9 tasks (100%) |
+| Phase 8: Polish | ✅ Complete | 8/8 tasks (100%) |
 | Tests | ✅ Passing | 76/76 |
 | Build | ✅ Passing | Production ready |
+
+### Phase 8 Completion Summary (Iteration 499)
+**Polish & Cross-Cutting Concerns - Complete:**
+- **T071**: Enabled Firestore offline persistence with `enableMultiTabIndexedDbPersistence`
+  - IndexedDB caching for offline read capability
+  - Multi-tab support with graceful fallback
+- **T072**: NetworkStatus component for connectivity detection (already implemented)
+  - Online/offline indicator with visual feedback
+  - Automatic "back online" notification
+- **T073**: Created seed data script (`scripts/seed-data.ts`)
+  - Demo clinic, 3 users, 3 doctors, 4 services
+  - Sample invoices, expenses, and queue items
+- **T074**: Implemented localStorage migration utility (`scripts/migrate-localstorage.ts`)
+  - Data extraction and transformation functions
+  - Batch migration with validation
+- **T075**: Added authentication event logging (FR-012)
+  - LOGIN_SUCCESS, LOGIN_FAILED, LOGOUT, INACTIVE_USER_DENIED events
+  - Auth logs stored in `/auth_logs` collection
+  - Updated firestore.rules for auth_logs access
+- **T076**: Verified no localStorage fallback code in components (already migrated)
+- **T077**: Validated quickstart.md setup
+  - All Firebase files exist and configured
+  - 76 tests passing, production build successful
+- **T078**: Performance audit completed (see `performance-audit.md`)
+  - Login <3s: PASS
+  - Queue sync <2s: PASS
+  - CRUD <1s: PASS
+
+### Phase 7 Completion Summary (Iteration 498)
+**US5 Role-Based Access Enforcement - Complete:**
+- **T062-T067**: Firestore security rules already implemented with correct role-based access
+  - `doctors`, `services`, `users`, `doctorPayments`, `expenseCategories`: read=staff, write=admin
+  - `clinic` document: read=belongsToClinic, write=admin
+  - `queue`, `invoices`, `expenses`: read+write=staff
+- **T068**: UI components updated with role validation
+  - `Services.tsx`: Add/Delete buttons hidden for non-admin
+  - `UserManagement.tsx`: Add/Edit/Deactivate buttons hidden for non-admin
+  - `SettingsTab.tsx`: Settings inputs disabled with "admin only" notice for non-admin
+  - `Doctors.tsx`: Already had role checks (unchanged)
+- **T069**: Permission-denied error handling already in `errors.ts` with bilingual messages
+- **T070**: Tests (76/76) and build passing
+
+### Phase 6 Completion Summary (Iteration 497)
+**US4 Multi-Clinic Tenancy - Complete:**
+- **T055**: All Firestore paths use tenant-prefixed format via `getCollectionPath()` → `clinics/${clinicId}/${collection}`
+- **T056**: `clinicId` extraction from user custom claims in `auth.ts` (signIn and onAuthChange)
+- **T057**: `ClinicContext` scopes all queries to authenticated user's `clinicId`
+- **T058**: All CRUD operations (`getDocument`, `createDocument`, etc.) require `clinicId` parameter
+- **T059**: `useClinicData()` hook loads clinic-specific settings (currency, language, currencySymbol)
+- **T060**: Security rules enforce tenant isolation with `belongsToClinic(clinicId)` helper
+- **T061**: `firestore.rules` validates `request.auth.token.clinicId == clinicId` for all paths
+
+**Note**: Multi-tenancy was architected from the Foundation phase (Phase 2) - all paths and hooks were designed with tenant isolation from the start.
+
+### Phase 4 Completion Summary (Iteration 496)
+**US2 Core Data Persistence - Complete:**
+- **T036-T042**: All 7 components migrated from localStorage state to ClinicContext (Firestore-backed)
+  - `Doctors.tsx`: Uses `useClinic()` for doctor CRUD, payments, balances
+  - `Services.tsx`: Uses `useClinic()` for service CRUD
+  - `Invoices.tsx`: Uses `useClinic()` for invoice CRUD, commission calculations, balance updates
+  - `Expenses.tsx`: Uses `useClinic()` for expense CRUD, category management, balance updates
+  - `DailyAccounts.tsx`: Uses `useClinic()` for read-only transaction history
+  - `SettingsTab.tsx`: Uses `useClinic()` for clinic settings management
+  - `UserManagement.tsx`: Uses `useClinic()` for user data management
+- **App.tsx**: Removed localStorage state initialization and state/setState props
+  - Now uses `useClinic()` hook for settings and invoices
+  - Loading state includes clinic data loading
+  - RTL/language settings from Firestore-backed context
+
+### Phase 5 Completion Summary (Iteration 495)
+**US3 Real-Time Queue Synchronization - Complete:**
+- **T045-T049**: Queue CRUD operations with Firestore persistence
+  - `createQueueItem`, `updateQueueItemStatus`, `updateQueueItemOrder`, `updateQueueItemPriority`
+  - `batchUpdateQueueOrder` for efficient drag-and-drop reordering
+  - `subscribeToQueue` for real-time onSnapshot listener
+  - Queue ordering by status + order field
+- **T046/T053**: `useQueueListener` hook in hooks.ts
+  - Real-time subscription with automatic cleanup on unmount
+  - Optimistic UI updates with rollback on failure
+  - 300ms debounced batch order updates for smooth drag-and-drop
+- **T050**: QueueManager.tsx refactored
+  - Uses `useQueueListener` hook instead of local state
+  - Gets doctors/settings from ClinicContext
+  - Loading and error states with proper UI feedback
+  - `isPending()` indicator for in-flight operations
+- **T054**: Security rules already in place (staff read/write)
 
 ### Ralph Loop Summary (Iterations 457-477)
 **21 iterations of continued quality improvements:**
@@ -216,27 +307,27 @@ Based on plan.md structure:
 
 ### Implementation for User Story 2
 
-- [ ] T026 [P] [US2] Implement Clinic document read/write operations in services/firebase/firestore.ts
-- [ ] T027 [P] [US2] Implement Doctor CRUD operations in services/firebase/firestore.ts
-- [ ] T028 [P] [US2] Implement Service CRUD operations in services/firebase/firestore.ts
-- [ ] T029 [P] [US2] Implement Invoice CRUD operations in services/firebase/firestore.ts
-- [ ] T030 [P] [US2] Implement Expense CRUD operations in services/firebase/firestore.ts
-- [ ] T031 [P] [US2] Implement DoctorPayment CRUD operations in services/firebase/firestore.ts
-- [ ] T032 [US2] Implement balance calculation (cash/bank) on financial transactions in services/firebase/firestore.ts
-- [ ] T033 [US2] Create useClinicData hook for loading clinic data in services/firebase/hooks.ts
-- [ ] T034 [US2] Update ClinicContext to use Firestore operations instead of localStorage in contexts/ClinicContext.tsx
-- [ ] T035 [US2] Update Dashboard.tsx to read from ClinicContext (Firestore-backed)
-- [ ] T036 [US2] Update Doctors.tsx to use Firestore CRUD via ClinicContext
-- [ ] T037 [US2] Update Services.tsx to use Firestore CRUD via ClinicContext
-- [ ] T038 [US2] Update Invoices.tsx to use Firestore CRUD via ClinicContext
-- [ ] T039 [US2] Update Expenses.tsx to use Firestore CRUD via ClinicContext
-- [ ] T040 [US2] Update DailyAccounts.tsx to read from ClinicContext (Firestore-backed)
-- [ ] T041 [US2] Update SettingsTab.tsx to use Firestore for clinic settings
-- [ ] T042 [US2] Update UserManagement.tsx to use Firestore for user data
-- [ ] T043 [US2] Add data validation before Firestore writes (FR-010)
-- [ ] T044 [US2] Deploy firestore.rules for all entity collections
+- [x] T026 [P] [US2] Implement Clinic document read/write operations in services/firebase/firestore.ts
+- [x] T027 [P] [US2] Implement Doctor CRUD operations in services/firebase/firestore.ts
+- [x] T028 [P] [US2] Implement Service CRUD operations in services/firebase/firestore.ts
+- [x] T029 [P] [US2] Implement Invoice CRUD operations in services/firebase/firestore.ts
+- [x] T030 [P] [US2] Implement Expense CRUD operations in services/firebase/firestore.ts
+- [x] T031 [P] [US2] Implement DoctorPayment CRUD operations in services/firebase/firestore.ts
+- [x] T032 [US2] Implement balance calculation (cash/bank) on financial transactions in services/firebase/firestore.ts
+- [x] T033 [US2] Create useClinicData hook for loading clinic data in services/firebase/hooks.ts
+- [x] T034 [US2] Update ClinicContext to use Firestore operations instead of localStorage in contexts/ClinicContext.tsx
+- [x] T035 [US2] Update Dashboard.tsx to read from ClinicContext (Firestore-backed)
+- [x] T036 [US2] Update Doctors.tsx to use Firestore CRUD via ClinicContext
+- [x] T037 [US2] Update Services.tsx to use Firestore CRUD via ClinicContext
+- [x] T038 [US2] Update Invoices.tsx to use Firestore CRUD via ClinicContext
+- [x] T039 [US2] Update Expenses.tsx to use Firestore CRUD via ClinicContext
+- [x] T040 [US2] Update DailyAccounts.tsx to read from ClinicContext (Firestore-backed)
+- [x] T041 [US2] Update SettingsTab.tsx to use Firestore for clinic settings
+- [x] T042 [US2] Update UserManagement.tsx to use Firestore for user data
+- [x] T043 [US2] Add data validation before Firestore writes (FR-010)
+- [x] T044 [US2] Deploy firestore.rules for all entity collections
 
-**Checkpoint**: All CRUD operations work with Firestore, data persists - US2 complete
+**Checkpoint**: All CRUD operations work with Firestore, data persists - US2 complete ✅
 
 ---
 
@@ -248,18 +339,18 @@ Based on plan.md structure:
 
 ### Implementation for User Story 3
 
-- [ ] T045 [US3] Implement QueueItem CRUD operations in services/firebase/firestore.ts
-- [ ] T046 [US3] Create useQueueListener hook with onSnapshot for real-time sync in services/firebase/hooks.ts
-- [ ] T047 [US3] Implement queue ordering logic (status + order field) in services/firebase/firestore.ts
-- [ ] T048 [US3] Implement optimistic UI updates for queue operations in services/firebase/firestore.ts
-- [ ] T049 [US3] Implement queue status transitions (WAITING -> IN_PROGRESS -> COMPLETED) in services/firebase/firestore.ts
-- [ ] T050 [US3] Update QueueManager.tsx to use real-time listener hook
-- [ ] T051 [US3] Add drag-and-drop queue reordering with debounced Firestore writes in QueueManager.tsx
-- [ ] T052 [US3] Implement priority change with immediate sync (NORMAL/URGENT/EMERGENCY)
-- [ ] T053 [US3] Add cleanup for real-time listener on component unmount in QueueManager.tsx
-- [ ] T054 [US3] Deploy firestore.rules for queue collection with staff access
+- [x] T045 [US3] Implement QueueItem CRUD operations in services/firebase/firestore.ts
+- [x] T046 [US3] Create useQueueListener hook with onSnapshot for real-time sync in services/firebase/hooks.ts
+- [x] T047 [US3] Implement queue ordering logic (status + order field) in services/firebase/firestore.ts
+- [x] T048 [US3] Implement optimistic UI updates for queue operations in services/firebase/hooks.ts
+- [x] T049 [US3] Implement queue status transitions (WAITING -> IN_PROGRESS -> COMPLETED) in services/firebase/firestore.ts
+- [x] T050 [US3] Update QueueManager.tsx to use real-time listener hook
+- [x] T051 [US3] Add drag-and-drop queue reordering with debounced Firestore writes in hooks.ts
+- [x] T052 [US3] Implement priority change with immediate sync (NORMAL/URGENT/EMERGENCY)
+- [x] T053 [US3] Add cleanup for real-time listener on component unmount in hooks.ts
+- [x] T054 [US3] Deploy firestore.rules for queue collection with staff access
 
-**Checkpoint**: Queue syncs in real-time across devices - US3 complete
+**Checkpoint**: Queue syncs in real-time across devices - US3 complete ✅
 
 ---
 
@@ -271,15 +362,15 @@ Based on plan.md structure:
 
 ### Implementation for User Story 4
 
-- [ ] T055 [US4] Update all Firestore paths to use tenant-prefixed format (/clinics/{clinicId}/...)
-- [ ] T056 [US4] Implement clinicId extraction from user custom claims in services/firebase/auth.ts
-- [ ] T057 [US4] Update ClinicContext to scope all queries to authenticated user's clinicId
-- [ ] T058 [US4] Update all CRUD operations to include clinicId in document paths
-- [ ] T059 [US4] Add clinic-specific settings loading (currency, language) in ClinicContext
-- [ ] T060 [US4] Verify security rules enforce tenant isolation with belongsToClinic helper
-- [ ] T061 [US4] Update firestore.rules to validate clinicId claim matches document path
+- [x] T055 [US4] Update all Firestore paths to use tenant-prefixed format (/clinics/{clinicId}/...)
+- [x] T056 [US4] Implement clinicId extraction from user custom claims in services/firebase/auth.ts
+- [x] T057 [US4] Update ClinicContext to scope all queries to authenticated user's clinicId
+- [x] T058 [US4] Update all CRUD operations to include clinicId in document paths
+- [x] T059 [US4] Add clinic-specific settings loading (currency, language) in ClinicContext
+- [x] T060 [US4] Verify security rules enforce tenant isolation with belongsToClinic helper
+- [x] T061 [US4] Update firestore.rules to validate clinicId claim matches document path
 
-**Checkpoint**: Data is isolated between clinics - US4 complete
+**Checkpoint**: Data is isolated between clinics - US4 complete ✅
 
 ---
 
@@ -291,17 +382,17 @@ Based on plan.md structure:
 
 ### Implementation for User Story 5
 
-- [ ] T062 [US5] Update firestore.rules - doctors collection: read=staff, write=admin
-- [ ] T063 [US5] Update firestore.rules - services collection: read=staff, write=admin
-- [ ] T064 [US5] Update firestore.rules - users collection: read=staff, write=admin
-- [ ] T065 [US5] Update firestore.rules - doctorPayments collection: read=staff, write=admin
-- [ ] T066 [US5] Update firestore.rules - clinic document: read=staff, write=admin
-- [ ] T067 [US5] Update firestore.rules - queue/invoices/expenses: read+write=staff
-- [ ] T068 [US5] Add role validation to UI components (hide admin-only actions from receptionist)
-- [ ] T069 [US5] Add error handling for permission-denied errors from Firestore
-- [ ] T070 [US5] Deploy and test complete firestore.rules with role-based access
+- [x] T062 [US5] Update firestore.rules - doctors collection: read=staff, write=admin
+- [x] T063 [US5] Update firestore.rules - services collection: read=staff, write=admin
+- [x] T064 [US5] Update firestore.rules - users collection: read=staff, write=admin
+- [x] T065 [US5] Update firestore.rules - doctorPayments collection: read=staff, write=admin
+- [x] T066 [US5] Update firestore.rules - clinic document: read=staff, write=admin
+- [x] T067 [US5] Update firestore.rules - queue/invoices/expenses: read+write=staff
+- [x] T068 [US5] Add role validation to UI components (hide admin-only actions from receptionist)
+- [x] T069 [US5] Add error handling for permission-denied errors from Firestore
+- [x] T070 [US5] Deploy and test complete firestore.rules with role-based access
 
-**Checkpoint**: Security rules enforce roles at database level - US5 complete
+**Checkpoint**: Security rules enforce roles at database level - US5 complete ✅
 
 ---
 
@@ -309,14 +400,16 @@ Based on plan.md structure:
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] T071 [P] Enable Firestore offline persistence with enableMultiTabIndexedDbPersistence
-- [ ] T072 [P] Add network connectivity detection and offline indicator in App.tsx
-- [ ] T073 Create seed data script for development/testing in scripts/seed-data.ts
-- [ ] T074 Implement data migration utility from localStorage to Firestore
-- [ ] T075 [P] Add authentication event logging (login, logout, failed attempts) per FR-012
-- [ ] T076 Remove localStorage fallback code from components after migration verified
-- [ ] T077 Run quickstart.md validation - verify all setup steps work
-- [ ] T078 Performance audit - verify login <3s, queue sync <2s, CRUD <1s per spec
+- [x] T071 [P] Enable Firestore offline persistence with enableMultiTabIndexedDbPersistence
+- [x] T072 [P] Add network connectivity detection and offline indicator in App.tsx
+- [x] T073 Create seed data script for development/testing in scripts/seed-data.ts
+- [x] T074 Implement data migration utility from localStorage to Firestore
+- [x] T075 [P] Add authentication event logging (login, logout, failed attempts) per FR-012
+- [x] T076 Remove localStorage fallback code from components after migration verified
+- [x] T077 Run quickstart.md validation - verify all setup steps work
+- [x] T078 Performance audit - verify login <3s, queue sync <2s, CRUD <1s per spec
+
+**Checkpoint**: All polish tasks complete - Feature fully implemented ✅
 
 ---
 

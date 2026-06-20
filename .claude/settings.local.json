@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx vite build)",
+      "Bash(npm run dev:*)",
+      "Bash(netstat:*)",
+      "mcp__plugin_playwright_playwright__browser_navigate",
+      "Bash(npx vite:*)",
+      "Bash(test:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
+    ]
+  }
+}

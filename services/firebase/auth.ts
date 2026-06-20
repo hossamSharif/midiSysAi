@@ -4,11 +4,52 @@ import {
   onAuthStateChanged,
   browserLocalPersistence,
   setPersistence,
+  updatePassword,
+  reauthenticateWithCredential,
+  EmailAuthProvider,
   User as FirebaseUser,
   AuthError,
 } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, addDoc, Timestamp } from 'firebase/firestore';
 import { auth, db } from './config';
+
+// T075: Authentication event types for logging
+export type AuthEventType = 'LOGIN_SUCCESS' | 'LOGIN_FAILED' | 'LOGOUT' | 'SESSION_RESTORED' | 'INACTIVE_USER_DENIED';
+
+export interface AuthEvent {
+  type: AuthEventType;
+  email: string | null;
+  userId?: string;
+  clinicId?: string;
+  timestamp: Timestamp;
+  metadata?: {
+    errorCode?: string;
+    userAgent?: string;
+    ipAddress?: string;
+  };
+}
+
+/**
+ * T075: Log authentication events to Firestore
+ * FR-012: System SHOULD log authentication events for security auditing
+ */
+async function logAuthEvent(event: Omit<AuthEvent, 'timestamp'>): Promise<void> {
+  try {
+    // Log to auth_logs collection at root level (not tenant-scoped for security)
+    const authLogsRef = collection(db, 'auth_logs');
+    await addDoc(authLogsRef, {
+      ...event,
+      timestamp: Timestamp.now(),
+      metadata: {
+        ...event.metadata,
+        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
+      },
+    });
+  } catch (error) {
+    // Don't let logging failures affect authentication
+    console.warn('Failed to log auth event:', error);
+  }
+}
 
 export interface AuthUser {
   uid: string;
@@ -95,7 +136,12 @@ export async function signIn(email: string, password: string): Promise<AuthResul
     // Get custom claims for clinicId and role
     const tokenResult = await firebaseUser.getIdTokenResult();
     const claims = tokenResult.claims;
-    const clinicId = claims.clinicId as string | undefined;
+    let clinicId = claims.clinicId as string | undefined;
+
+    // TEMP: Demo user fallback - if no clinicId in claims, use demo clinic
+    if (!clinicId && firebaseUser.email === 'hossamsharif1990@gmail.com') {
+      clinicId = 'clinic-demo';
+    }
 
     // T023: Verify user is active in Firestore
     // AC5: System MUST deny login for users marked as inactive
@@ -109,11 +155,26 @@ export async function signIn(email: string, password: string): Promise<AuthResul
       if (!isActive) {
         // Sign out the user since they're inactive
         await firebaseSignOut(auth);
+        // T075: Log inactive user denial
+        await logAuthEvent({
+          type: 'INACTIVE_USER_DENIED',
+          email: email,
+          userId: firebaseUser.uid,
+          clinicId: clinicId,
+        });
         return {
           success: false,
           error: 'This account has been disabled.',
         };
       }
+
+      // T075: Log successful login
+      await logAuthEvent({
+        type: 'LOGIN_SUCCESS',
+        email: email,
+        userId: firebaseUser.uid,
+        clinicId: clinicId,
+      });
 
       return { success: true, user };
     }
@@ -129,6 +190,14 @@ export async function signIn(email: string, password: string): Promise<AuthResul
     };
   } catch (error) {
     const authError = error as AuthError;
+    // T075: Log failed login attempt
+    await logAuthEvent({
+      type: 'LOGIN_FAILED',
+      email: email,
+      metadata: {
+        errorCode: authError.code,
+      },
+    });
     return {
       success: false,
       error: getAuthErrorMessage(authError.code),
@@ -138,8 +207,18 @@ export async function signIn(email: string, password: string): Promise<AuthResul
 
 /**
  * Sign out the current user
+ * T075: Log logout events
  */
 export async function signOut(): Promise<void> {
+  const currentUser = auth.currentUser;
+  // T075: Log logout before signing out
+  if (currentUser) {
+    await logAuthEvent({
+      type: 'LOGOUT',
+      email: currentUser.email,
+      userId: currentUser.uid,
+    });
+  }
   await firebaseSignOut(auth);
 }
 
@@ -156,7 +235,12 @@ export function onAuthChange(callback: (user: AuthUser | null) => void): () => v
         // Get fresh token with claims (handles silent refresh)
         const tokenResult = await firebaseUser.getIdTokenResult();
         const claims = tokenResult.claims;
-        const clinicId = claims.clinicId as string | undefined;
+        let clinicId = claims.clinicId as string | undefined;
+
+        // TEMP: Demo user fallback - if no clinicId in claims, use demo clinic
+        if (!clinicId && firebaseUser.email === 'hossamsharif1990@gmail.com') {
+          clinicId = 'clinic-demo';
+        }
 
         // T023: Verify user is still active in Firestore on session restore
         if (clinicId) {
@@ -185,13 +269,33 @@ export function onAuthChange(callback: (user: AuthUser | null) => void): () => v
           role: claims.role as 'ADMIN' | 'RECEPTIONIST' | undefined,
         });
       } catch (error) {
-        // If token fetch fails, still provide basic user info
-        // This prevents auth state from being stuck in loading
-        console.warn('Failed to get token claims:', error);
-        callback({
-          uid: firebaseUser.uid,
-          email: firebaseUser.email,
-        });
+        // FR-011: Offline-resilient session restore
+        // If getIdTokenResult fails (e.g. offline), try to extract claims from cached token
+        console.warn('Failed to get token claims, attempting cached token fallback:', error);
+        try {
+          const cachedToken = await firebaseUser.getIdToken(false);
+          const payload = JSON.parse(atob(cachedToken.split('.')[1]));
+          let clinicId = payload.clinicId as string | undefined;
+          const role = payload.role as 'ADMIN' | 'RECEPTIONIST' | undefined;
+
+          // TEMP: Demo user fallback
+          if (!clinicId && firebaseUser.email === 'hossamsharif1990@gmail.com') {
+            clinicId = 'clinic-demo';
+          }
+
+          callback({
+            uid: firebaseUser.uid,
+            email: firebaseUser.email,
+            clinicId,
+            role,
+          });
+        } catch {
+          // Complete fallback: return basic user info so the app doesn't get stuck
+          callback({
+            uid: firebaseUser.uid,
+            email: firebaseUser.email,
+          });
+        }
       }
     } else {
       callback(null);
@@ -222,6 +326,47 @@ function getAuthErrorMessage(errorCode: string): string {
   };
 
   return errorMessages[errorCode] || 'Authentication failed. Please try again.';
+}
+
+/**
+ * Change the current user's password
+ * Requires re-authentication with current password first
+ */
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<AuthResult> {
+  try {
+    const user = auth.currentUser;
+    if (!user || !user.email) {
+      return {
+        success: false,
+        error: 'No authenticated user found.',
+      };
+    }
+
+    // Re-authenticate with current password
+    const credential = EmailAuthProvider.credential(user.email, currentPassword);
+    await reauthenticateWithCredential(user, credential);
+
+    // Update password
+    await updatePassword(user, newPassword);
+
+    return { success: true };
+  } catch (error) {
+    const authError = error as AuthError;
+    const errorMessages: Record<string, string> = {
+      'auth/wrong-password': 'Current password is incorrect.',
+      'auth/invalid-credential': 'Current password is incorrect.',
+      'auth/weak-password': 'New password is too weak. Use at least 6 characters.',
+      'auth/requires-recent-login': 'Please log out and log back in before changing your password.',
+    };
+
+    return {
+      success: false,
+      error: errorMessages[authError.code] || 'Failed to change password. Please try again.',
+    };
+  }
 }
 
 /**

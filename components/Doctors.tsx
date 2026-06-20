@@ -1,8 +1,11 @@
+/**
+ * T036: Doctors.tsx updated to use Firestore CRUD via ClinicContext
+ */
 
 import React, { useState } from 'react';
-import { 
-  Stethoscope, 
-  DollarSign, 
+import {
+  Stethoscope,
+  DollarSign,
   CreditCard,
   X,
   Wallet,
@@ -17,24 +20,39 @@ import {
   Plus,
   UserPlus,
   ExternalLink,
-  Link as LinkIcon
+  Link as LinkIcon,
+  Loader2,
+  AlertCircle
 } from 'lucide-react';
-import { ClinicState, Doctor, DoctorPayment, Invoice, User, UserRole } from '../types';
+import { Doctor, DoctorPayment, User, UserRole } from '../types';
+import { useClinic } from '../contexts';
 
 interface DoctorsProps {
-  state: ClinicState;
-  setState: React.Dispatch<React.SetStateAction<ClinicState>>;
   user: User;
   t: (key: any) => string;
   onViewInvoice: (invoiceId: string) => void;
 }
 
-const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoice }) => {
+const Doctors: React.FC<DoctorsProps> = ({ user, t, onViewInvoice }) => {
+  // T036: Use ClinicContext instead of state props
+  const {
+    doctors,
+    invoices,
+    doctorPayments,
+    settings,
+    addDoctor,
+    updateDoctor,
+    deleteDoctor: removeDoctor,
+    addDoctorPaymentAtomic,
+    updateDoctorPaymentAtomic,
+    deleteDoctorPaymentAtomic,
+  } = useClinic();
+
   const [showPayModal, setShowPayModal] = useState<string | null>(null);
   const [showHistoryModal, setShowHistoryModal] = useState<string | null>(null);
   const [showDoctorModal, setShowDoctorModal] = useState(false);
   const [editingDoctor, setEditingDoctor] = useState<Doctor | null>(null);
-  
+
   const [editPayment, setEditPayment] = useState<DoctorPayment | null>(null);
   const [paymentAmount, setPaymentAmount] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'BANK'>('CASH');
@@ -45,78 +63,78 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
     specialization: '',
     commissionRate: 0
   });
+  const [submittingDoctor, setSubmittingDoctor] = useState(false);
+  const [doctorSubmitError, setDoctorSubmitError] = useState<string | null>(null);
 
-  const isRTL = state.settings.language === 'ar';
+  const isRTL = settings.language === 'ar';
 
-  const handlePayout = (doctorId: string) => {
+  const handlePayout = async (doctorId: string) => {
     if (paymentAmount <= 0) return;
-    setState(prev => {
-      const doctor = prev.doctors.find(d => d.id === doctorId);
-      if (!doctor) return prev;
-      
-      const newPayment: DoctorPayment = {
-        id: `PAY-${Date.now()}`,
-        doctorId,
-        amount: paymentAmount,
-        date: Date.now(),
-        paymentMethod,
-        note: `Payout for ${doctor.name}`,
-        invoiceId: linkedInvoiceId || undefined
-      };
+    const doctor = doctors.find(d => d.id === doctorId);
+    if (!doctor) return;
 
-      return {
-        ...prev,
-        doctors: prev.doctors.map(d => d.id === doctorId ? { ...d, totalPaid: d.totalPaid + paymentAmount } : d),
-        doctorPayments: [...prev.doctorPayments, newPayment],
-        balanceCash: paymentMethod === 'CASH' ? prev.balanceCash - paymentAmount : prev.balanceCash,
-        balanceBank: paymentMethod === 'BANK' ? prev.balanceBank - paymentAmount : prev.balanceBank
-      };
-    });
+    const newPayment: Omit<DoctorPayment, 'id'> = {
+      doctorId,
+      amount: paymentAmount,
+      date: Date.now(),
+      paymentMethod,
+      note: `Payout for ${doctor.name}`,
+      invoiceId: linkedInvoiceId || undefined
+    };
+
+    // Single atomic batch write: payment + doctor.totalPaid + balance
+    await addDoctorPaymentAtomic(newPayment, doctor);
+
     setShowPayModal(null);
     setPaymentAmount(0);
     setLinkedInvoiceId('');
     setPaymentMethod('CASH');
   };
 
-  const handleDoctorSubmit = (e: React.FormEvent) => {
+  const handleDoctorSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!doctorForm.name || !doctorForm.specialization) return;
-
-    if (editingDoctor) {
-      setState(prev => ({
-        ...prev,
-        doctors: prev.doctors.map(d => d.id === editingDoctor.id ? { 
-          ...d, 
+    if (submittingDoctor) return;
+    setSubmittingDoctor(true);
+    setDoctorSubmitError(null);
+    try {
+      let success: boolean;
+      if (editingDoctor) {
+        success = await updateDoctor(editingDoctor.id, {
           name: doctorForm.name!,
           specialization: doctorForm.specialization!,
           commissionRate: doctorForm.commissionRate!
-        } : d)
-      }));
-    } else {
-      const newDoc: Doctor = {
-        id: `DOC-${Date.now()}`,
-        name: doctorForm.name!,
-        specialization: doctorForm.specialization!,
-        commissionRate: doctorForm.commissionRate!,
-        totalEarned: 0,
-        totalPaid: 0
-      };
-      setState(prev => ({
-        ...prev,
-        doctors: [...prev.doctors, newDoc]
-      }));
+        });
+      } else {
+        const newDoc: Omit<Doctor, 'id'> = {
+          name: doctorForm.name!,
+          specialization: doctorForm.specialization!,
+          commissionRate: doctorForm.commissionRate!,
+          totalEarned: 0,
+          totalPaid: 0
+        };
+        success = await addDoctor(newDoc);
+      }
+      if (success) {
+        setShowDoctorModal(false);
+        setEditingDoctor(null);
+        setDoctorForm({ name: '', specialization: '', commissionRate: 0 });
+      } else {
+        setDoctorSubmitError(isRTL ? 'فشل في حفظ بيانات الطبيب. حاول مرة أخرى.' : 'Failed to save doctor. Please try again.');
+      }
+    } catch {
+      setDoctorSubmitError(isRTL ? 'حدث خطأ غير متوقع.' : 'An unexpected error occurred.');
+    } finally {
+      setSubmittingDoctor(false);
     }
-    setShowDoctorModal(false);
-    setEditingDoctor(null);
-    setDoctorForm({ name: '', specialization: '', commissionRate: 0 });
   };
 
-  const handleDeleteDoctor = (id: string) => {
+  const handleDeleteDoctor = async (id: string) => {
     if (confirm(isRTL ? "هل أنت متأكد من حذف هذا الطبيب؟" : "Are you sure you want to delete this doctor?")) {
-      setState(prev => ({
-        ...prev,
-        doctors: prev.doctors.filter(d => d.id !== id)
-      }));
+      const success = await removeDoctor(id);
+      if (!success) {
+        console.error('[Doctors] Failed to delete doctor:', id);
+      }
     }
   };
 
@@ -127,71 +145,38 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
       specialization: doctor.specialization,
       commissionRate: doctor.commissionRate
     });
+    setDoctorSubmitError(null);
     setShowDoctorModal(true);
   };
 
-  const handleUpdatePayment = (updatedPayment: DoctorPayment) => {
-    setState(prev => {
-      const oldPayment = prev.doctorPayments.find(p => p.id === updatedPayment.id);
-      if (!oldPayment) return prev;
+  const handleUpdatePayment = async (updatedPayment: DoctorPayment) => {
+    const oldPayment = doctorPayments.find(p => p.id === updatedPayment.id);
+    if (!oldPayment) return;
 
-      // 1. Rollback old payment balances
-      let rolledCash = prev.balanceCash;
-      let rolledBank = prev.balanceBank;
-      if (oldPayment.paymentMethod === 'CASH') rolledCash += oldPayment.amount;
-      else rolledBank += oldPayment.amount;
+    const doctor = doctors.find(d => d.id === oldPayment.doctorId);
+    if (!doctor) return;
 
-      // 2. Rollback doctor total paid
-      const rolledDoctors = prev.doctors.map(d => 
-        d.id === oldPayment.doctorId ? { ...d, totalPaid: d.totalPaid - oldPayment.amount } : d
-      );
+    // Single atomic batch write: payment + doctor.totalPaid + balance rollback/apply
+    await updateDoctorPaymentAtomic(oldPayment, updatedPayment, doctor);
 
-      // 3. Apply new payment balances
-      let finalCash = rolledCash;
-      let finalBank = rolledBank;
-      if (updatedPayment.paymentMethod === 'CASH') finalCash -= updatedPayment.amount;
-      else finalBank -= updatedPayment.amount;
-
-      // 4. Apply new doctor total paid
-      const finalDoctors = rolledDoctors.map(d => 
-        d.id === updatedPayment.doctorId ? { ...d, totalPaid: d.totalPaid + updatedPayment.amount } : d
-      );
-
-      return {
-        ...prev,
-        doctorPayments: prev.doctorPayments.map(p => p.id === updatedPayment.id ? updatedPayment : p),
-        doctors: finalDoctors,
-        balanceCash: finalCash,
-        balanceBank: finalBank
-      };
-    });
     setEditPayment(null);
   };
 
-  const handleDeletePayment = (payment: DoctorPayment) => {
+  const handleDeletePayment = async (payment: DoctorPayment) => {
     if (!confirm(t('confirm_delete_payment'))) return;
 
-    setState(prev => {
-      let newCash = prev.balanceCash;
-      let newBank = prev.balanceBank;
-      if (payment.paymentMethod === 'CASH') newCash += payment.amount;
-      else newBank += payment.amount;
+    const doctor = doctors.find(d => d.id === payment.doctorId);
+    if (!doctor) return;
 
-      return {
-        ...prev,
-        doctorPayments: prev.doctorPayments.filter(p => p.id !== payment.id),
-        doctors: prev.doctors.map(d => d.id === payment.doctorId ? { ...d, totalPaid: d.totalPaid - payment.amount } : d),
-        balanceCash: newCash,
-        balanceBank: newBank
-      };
-    });
+    // Single atomic batch write: delete payment + rollback doctor.totalPaid + balance
+    await deleteDoctorPaymentAtomic(payment, doctor);
   };
 
   const getDoctorHistory = (doctorId: string) => {
-    const doctor = state.doctors.find(d => d.id === doctorId);
+    const doctor = doctors.find(d => d.id === doctorId);
     if (!doctor) return [];
 
-    const earnings = state.invoices
+    const earnings = invoices
       .filter(inv => inv.doctorId === doctorId)
       .map(inv => ({
         id: inv.id,
@@ -204,7 +189,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
         invoiceId: undefined as string | undefined
       }));
 
-    const payments = state.doctorPayments
+    const payments = doctorPayments
       .filter(p => p.doctorId === doctorId)
       .map(p => ({
         id: p.id,
@@ -221,12 +206,12 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
   };
 
   const doctorInvoices = (doctorId: string) => {
-    return state.invoices.filter(inv => inv.doctorId === doctorId).slice().reverse();
+    return invoices.filter(inv => inv.doctorId === doctorId).slice().reverse();
   };
 
   const getDoctorName = (id?: string) => {
     if (!id) return null;
-    return state.doctors.find(d => d.id === id)?.name;
+    return doctors.find(d => d.id === id)?.name;
   };
 
   return (
@@ -234,10 +219,11 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
       <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
         <h2 className="text-xl font-bold text-slate-800 self-start sm:self-center">{t('doctors')}</h2>
         {user.role === UserRole.ADMIN && (
-          <button 
+          <button
             onClick={() => {
               setEditingDoctor(null);
               setDoctorForm({ name: '', specialization: '', commissionRate: 0 });
+              setDoctorSubmitError(null);
               setShowDoctorModal(true);
             }}
             className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all active:scale-95"
@@ -249,7 +235,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {state.doctors.map(doctor => {
+        {doctors.map(doctor => {
           const balance = doctor.totalEarned - doctor.totalPaid;
           return (
             <div key={doctor.id} className="bg-white rounded-3xl border border-slate-100 shadow-sm p-8 space-y-6 transition-all hover:shadow-xl hover:-translate-y-1 relative overflow-hidden group">
@@ -294,11 +280,11 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
               <div className="grid grid-cols-2 gap-4">
                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
                   <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-1">{t('earned')}</p>
-                  <p className="text-lg font-black text-slate-800">{state.settings.currencySymbol}{doctor.totalEarned.toLocaleString()}</p>
+                  <p className="text-lg font-black text-slate-800">{settings.currencySymbol}{doctor.totalEarned.toLocaleString()}</p>
                 </div>
                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
                   <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-1">{t('paid')}</p>
-                  <p className="text-lg font-black text-slate-800">{state.settings.currencySymbol}{doctor.totalPaid.toLocaleString()}</p>
+                  <p className="text-lg font-black text-slate-800">{settings.currencySymbol}{doctor.totalPaid.toLocaleString()}</p>
                 </div>
               </div>
 
@@ -306,18 +292,18 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                 <div className="mb-4">
                   <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-1">{t('outstanding')}</p>
                   <p className="text-2xl font-black text-blue-600">
-                    {state.settings.currencySymbol}{balance.toLocaleString()}
+                    {settings.currencySymbol}{balance.toLocaleString()}
                   </p>
                 </div>
                 <div className="flex gap-3">
-                  <button 
+                  <button
                     onClick={() => setShowHistoryModal(doctor.id)}
                     className="flex-1 flex items-center justify-center gap-2 bg-slate-100 text-slate-600 px-4 py-3 rounded-2xl text-sm font-black hover:bg-slate-200 transition-all border border-slate-200 shadow-sm"
                   >
                     <History size={16} aria-hidden="true" />
                     {t('transaction_history')}
                   </button>
-                  <button 
+                  <button
                     onClick={() => {
                       setPaymentAmount(balance > 0 ? balance : 0);
                       setLinkedInvoiceId('');
@@ -376,9 +362,18 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                 />
               </div>
             </div>
+            {doctorSubmitError && (
+              <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
+                <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
+                {doctorSubmitError}
+              </div>
+            )}
             <div className="flex gap-3 pt-4">
-              <button type="button" onClick={() => setShowDoctorModal(false)} className="flex-1 py-4 font-black text-slate-500 hover:bg-slate-50 rounded-2xl transition-all focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2">{t('cancel')}</button>
-              <button type="submit" className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-black shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">{t('save')}</button>
+              <button type="button" onClick={() => setShowDoctorModal(false)} disabled={submittingDoctor} className="flex-1 py-4 font-black text-slate-500 hover:bg-slate-50 rounded-2xl transition-all focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2">{t('cancel')}</button>
+              <button type="submit" disabled={submittingDoctor} className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-black shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                {submittingDoctor && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
+                {t('save')}
+              </button>
             </div>
           </form>
         </div>
@@ -396,12 +391,12 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
               </div>
               <button onClick={() => setShowPayModal(null)} className="text-slate-400 hover:text-slate-600 p-2" aria-label={isRTL ? 'إغلاق' : 'Close'}><X size={24} aria-hidden="true" /></button>
             </div>
-            
+
             <div className="space-y-6">
               <div>
                 <label htmlFor="payment-amount" className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('amount_to_pay')}</label>
                 <div className="relative">
-                  <span className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400 font-bold`} aria-hidden="true">{state.settings.currencySymbol}</span>
+                  <span className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400 font-bold`} aria-hidden="true">{settings.currencySymbol}</span>
                   <input
                     id="payment-amount"
                     type="number" autoFocus
@@ -423,8 +418,8 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                     onChange={(e) => {
                       setLinkedInvoiceId(e.target.value);
                       if (e.target.value) {
-                        const inv = state.invoices.find(i => i.id === e.target.value);
-                        const doc = state.doctors.find(d => d.id === showPayModal);
+                        const inv = invoices.find(i => i.id === e.target.value);
+                        const doc = doctors.find(d => d.id === showPayModal);
                         if (inv && doc) {
                           setPaymentAmount((inv.netAmount * doc.commissionRate) / 100);
                         }
@@ -434,7 +429,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                     <option value="">{t('no_link')}</option>
                     {doctorInvoices(showPayModal).map(inv => (
                       <option key={inv.id} value={inv.id}>
-                        {inv.id} - {inv.patientName} ({state.settings.currencySymbol}{((inv.netAmount * (state.doctors.find(d => d.id === showPayModal)?.commissionRate || 0)) / 100).toLocaleString()})
+                        {inv.id} - {inv.patientName} ({settings.currencySymbol}{((inv.netAmount * (doctors.find(d => d.id === showPayModal)?.commissionRate || 0)) / 100).toLocaleString()})
                       </option>
                     ))}
                   </select>
@@ -444,17 +439,17 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
               <div>
                 <label className="block text-sm font-black text-slate-700 mb-3 uppercase tracking-wide">{t('payment_source')}</label>
                 <div className="grid grid-cols-2 gap-3">
-                  <button 
+                  <button
                     type="button"
-                    onClick={() => setPaymentMethod('CASH')} 
+                    onClick={() => setPaymentMethod('CASH')}
                     className={`py-5 rounded-2xl border-2 flex flex-col items-center justify-center gap-2 transition-all group ${paymentMethod === 'CASH' ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-white border-slate-100 text-slate-400 hover:border-blue-200 hover:text-blue-400'}`}
                   >
                     <Wallet size={28} className={paymentMethod === 'CASH' ? 'scale-110' : ''}/>
                     <span className="text-xs font-black uppercase tracking-tighter">{t('cash')}</span>
                   </button>
-                  <button 
+                  <button
                     type="button"
-                    onClick={() => setPaymentMethod('BANK')} 
+                    onClick={() => setPaymentMethod('BANK')}
                     className={`py-5 rounded-2xl border-2 flex flex-col items-center justify-center gap-2 transition-all group ${paymentMethod === 'BANK' ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-white border-slate-100 text-slate-400 hover:border-blue-200 hover:text-blue-400'}`}
                   >
                     <CreditCard size={28} className={paymentMethod === 'BANK' ? 'scale-110' : ''}/>
@@ -492,7 +487,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                   {t('transaction_history')}
                 </h3>
                 <p className="text-slate-400 text-sm font-bold uppercase tracking-widest">
-                  {state.doctors.find(d => d.id === showHistoryModal)?.name}
+                  {doctors.find(d => d.id === showHistoryModal)?.name}
                 </p>
               </div>
               <button onClick={() => setShowHistoryModal(null)} className="text-slate-400 hover:text-white transition-colors p-2 bg-white/5 rounded-xl" aria-label={isRTL ? 'إغلاق' : 'Close'}>
@@ -507,7 +502,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${item.type === 'EARNING' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}`}>
                       {item.type === 'EARNING' ? <ArrowDownRight size={20} aria-hidden="true" /> : <ArrowUpRight size={20} aria-hidden="true" />}
                     </div>
-                    
+
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-0.5">
                         <span className={`text-[10px] font-black uppercase tracking-tighter px-2 py-0.5 rounded-full ${item.type === 'EARNING' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`}>
@@ -515,7 +510,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                         </span>
                         <span className="text-[10px] text-slate-400 font-bold">{new Date(item.date).toLocaleDateString()}</span>
                         {item.type === 'PAYMENT' && item.invoiceId && (
-                           <button 
+                           <button
                              onClick={() => { setShowHistoryModal(null); onViewInvoice(item.invoiceId!); }}
                              className="text-[9px] font-black bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded flex items-center gap-1 hover:bg-blue-600 hover:text-white transition-colors"
                            >
@@ -529,7 +524,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                           {item.type === 'EARNING' ? `${t('patient')}: ${item.patientName}` : `${t('payout')} (${item.method})`}
                         </p>
                         {item.type === 'EARNING' && (
-                          <button 
+                          <button
                             onClick={() => { setShowHistoryModal(null); onViewInvoice(item.id); }}
                             className="text-[10px] text-blue-600 font-black flex items-center gap-0.5 hover:underline"
                           >
@@ -543,11 +538,11 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                     <div className={`${isRTL ? 'text-left' : 'text-right'} flex items-center gap-4`}>
                       <div className={isRTL ? 'text-left' : 'text-right'}>
                         <p className={`text-sm font-black ${item.type === 'EARNING' ? 'text-emerald-600' : 'text-blue-600'}`}>
-                          {item.type === 'EARNING' ? '+' : '-'}{state.settings.currencySymbol}{item.amount.toLocaleString()}
+                          {item.type === 'EARNING' ? '+' : '-'}{settings.currencySymbol}{item.amount.toLocaleString()}
                         </p>
                         <p className="text-[10px] font-bold text-slate-400 uppercase">{item.method}</p>
                       </div>
-                      
+
                       {item.type === 'PAYMENT' && (
                         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                           <button
@@ -572,7 +567,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                     </div>
                   </div>
                 ))}
-                
+
                 {getDoctorHistory(showHistoryModal).length === 0 && (
                   <div className="text-center py-20 text-slate-400">
                     <History size={48} className="mx-auto opacity-10 mb-4" />
@@ -583,7 +578,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
             </div>
 
             <div className="p-6 bg-slate-50 border-t border-slate-100">
-              <button 
+              <button
                 onClick={() => setShowHistoryModal(null)}
                 className="w-full py-4 bg-white border border-slate-200 text-slate-600 font-black rounded-2xl hover:bg-slate-100 transition-all active:scale-95 shadow-sm"
               >
@@ -596,11 +591,11 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
 
       {editPayment && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-in fade-in duration-300">
-          <form 
+          <form
             onSubmit={(e) => {
               e.preventDefault();
               handleUpdatePayment({ ...editPayment, invoiceId: linkedInvoiceId || undefined });
-            }} 
+            }}
             className="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl space-y-6 scale-in-center" dir={isRTL ? 'rtl' : 'ltr'}
           >
             <div className="flex justify-between items-center">
@@ -612,12 +607,12 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
               </div>
               <button type="button" onClick={() => setEditPayment(null)} className="text-slate-400 hover:text-slate-600 p-2" aria-label={isRTL ? 'إغلاق' : 'Close'}><X size={24} aria-hidden="true" /></button>
             </div>
-            
+
             <div className="space-y-6">
               <div>
                 <label htmlFor="edit-payment-amount" className="block text-sm font-black text-slate-700 mb-2 uppercase tracking-wide">{t('amount')}</label>
                 <div className="relative">
-                  <span className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400 font-bold`} aria-hidden="true">{state.settings.currencySymbol}</span>
+                  <span className={`absolute top-1/2 -translate-y-1/2 ${isRTL ? 'right-4' : 'left-4'} text-slate-400 font-bold`} aria-hidden="true">{settings.currencySymbol}</span>
                   <input
                     id="edit-payment-amount"
                     type="number" autoFocus
@@ -639,8 +634,8 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                     onChange={(e) => {
                       setLinkedInvoiceId(e.target.value);
                       if (e.target.value) {
-                        const inv = state.invoices.find(i => i.id === e.target.value);
-                        const doc = state.doctors.find(d => d.id === editPayment.doctorId);
+                        const inv = invoices.find(i => i.id === e.target.value);
+                        const doc = doctors.find(d => d.id === editPayment.doctorId);
                         if (inv && doc) {
                           setEditPayment({...editPayment, amount: (inv.netAmount * doc.commissionRate) / 100});
                         }
@@ -650,7 +645,7 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
                     <option value="">{t('no_link')}</option>
                     {doctorInvoices(editPayment.doctorId).map(inv => (
                       <option key={inv.id} value={inv.id}>
-                        {inv.id} - {inv.patientName} ({state.settings.currencySymbol}{((inv.netAmount * (state.doctors.find(d => d.id === editPayment.doctorId)?.commissionRate || 0)) / 100).toLocaleString()})
+                        {inv.id} - {inv.patientName} ({settings.currencySymbol}{((inv.netAmount * (doctors.find(d => d.id === editPayment.doctorId)?.commissionRate || 0)) / 100).toLocaleString()})
                       </option>
                     ))}
                   </select>
@@ -660,9 +655,9 @@ const Doctors: React.FC<DoctorsProps> = ({ state, setState, user, t, onViewInvoi
               <div>
                 <label className="block text-sm font-black text-slate-700 mb-3 uppercase tracking-wide">{t('payment_source')}</label>
                 <div className="grid grid-cols-2 gap-3">
-                  <button 
+                  <button
                     type="button"
-                    onClick={() => setEditPayment({...editPayment, paymentMethod: 'CASH'})} 
+                    onClick={() => setEditPayment({...editPayment, paymentMethod: 'CASH'})}
                     className={`py-5 rounded-2xl border-2 flex flex-col items-center justify-center gap-2 transition-all group ${editPayment.paymentMethod === 'CASH' ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-white border-slate-100 text-slate-400 hover:border-blue-200 hover:text-blue-400'}`}
                   >
                     <Wallet size={28} aria-hidden="true" />

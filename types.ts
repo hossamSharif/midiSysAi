@@ -86,6 +86,7 @@ export interface Invoice {
   comments: string;
   createdAt: number;
   receptionistId: string;
+  queueItemId?: string; // id of the waiting-list entry created alongside this invoice (links invoice ↔ queue)
   attachments?: InvoiceAttachment[]; // multiple attached images
   attachmentUrl?: string;   // legacy single image (read-only fallback, no longer written)
   attachmentPath?: string;  // legacy single image storage path

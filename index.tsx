@@ -6,7 +6,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { AuthProvider, ClinicProvider } from './contexts';
+import { AuthProvider, ConnectivityProvider, ClinicProvider } from './contexts';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -17,9 +17,11 @@ const root = ReactDOM.createRoot(rootElement);
 root.render(
   <React.StrictMode>
     <AuthProvider>
-      <ClinicProvider>
-        <App />
-      </ClinicProvider>
+      <ConnectivityProvider>
+        <ClinicProvider>
+          <App />
+        </ClinicProvider>
+      </ConnectivityProvider>
     </AuthProvider>
   </React.StrictMode>
 );

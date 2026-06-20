@@ -19,6 +19,7 @@ vi.mock('firebase/auth', () => ({
 vi.mock('firebase/firestore', () => ({
   getFirestore: vi.fn(() => ({})),
   connectFirestoreEmulator: vi.fn(),
+  enableMultiTabIndexedDbPersistence: vi.fn().mockResolvedValue(undefined),
   collection: vi.fn(),
   doc: vi.fn(),
   getDoc: vi.fn(),
@@ -26,12 +27,20 @@ vi.mock('firebase/firestore', () => ({
   setDoc: vi.fn(),
   updateDoc: vi.fn(),
   deleteDoc: vi.fn(),
+  addDoc: vi.fn().mockResolvedValue({ id: 'mock-doc-id' }), // T075: Auth event logging
   onSnapshot: vi.fn(),
   query: vi.fn(),
   where: vi.fn(),
   orderBy: vi.fn(),
+  writeBatch: vi.fn(() => ({
+    set: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+    commit: vi.fn().mockResolvedValue(undefined),
+  })),
   Timestamp: {
-    now: vi.fn(() => ({ toDate: () => new Date() })),
+    now: vi.fn(() => ({ toDate: () => new Date(), toMillis: () => Date.now() })),
+    fromMillis: vi.fn((ms: number) => ({ toDate: () => new Date(ms), toMillis: () => ms })),
   },
 }));
 

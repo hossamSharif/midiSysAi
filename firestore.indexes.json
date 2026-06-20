@@ -17,6 +17,14 @@
       ]
     },
     {
+      "collectionGroup": "queue",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "order", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "doctorPayments",
       "queryScope": "COLLECTION",
       "fields": [

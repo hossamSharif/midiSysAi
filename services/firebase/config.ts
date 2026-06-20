@@ -1,11 +1,13 @@
-import { initializeApp } from 'firebase/app';
+import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator } from 'firebase/auth';
 import {
+  getFirestore,
   initializeFirestore,
   connectFirestoreEmulator,
   persistentLocalCache,
   persistentMultipleTabManager,
 } from 'firebase/firestore';
+import { getStorage, connectStorageEmulator } from 'firebase/storage';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -28,8 +30,8 @@ if (import.meta.env.DEV) {
   }
 }
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
+// Initialize Firebase (handle HMR gracefully)
+const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
 // Initialize services
 export const auth = getAuth(app);
@@ -37,16 +39,33 @@ export const auth = getAuth(app);
 // T071: Enable offline persistence with multi-tab support
 // FR-011: Firestore MUST cache data locally for offline read capability
 // Using new recommended API instead of deprecated enableMultiTabIndexedDbPersistence
-export const db = initializeFirestore(app, {
-  localCache: persistentLocalCache({
-    tabManager: persistentMultipleTabManager(),
-  }),
-});
+// Note: initializeFirestore can only be called once, so we check if Firestore exists first
+let db: ReturnType<typeof getFirestore>;
+try {
+  // Try to initialize with persistence settings
+  db = initializeFirestore(app, {
+    localCache: persistentLocalCache({
+      tabManager: persistentMultipleTabManager(),
+    }),
+  });
+} catch (error) {
+  // If Firestore was already initialized (e.g., during HMR), just get the existing instance
+  db = getFirestore(app);
+}
+export { db };
+
+// Initialize Firebase Storage
+export const storage = getStorage(app);
 
 // Connect to emulators in development
 if (import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === 'true') {
-  connectAuthEmulator(auth, 'http://localhost:9099');
-  connectFirestoreEmulator(db, 'localhost', 8080);
+  try {
+    connectAuthEmulator(auth, 'http://localhost:9099');
+    connectFirestoreEmulator(db, 'localhost', 8080);
+    connectStorageEmulator(storage, 'localhost', 9199);
+  } catch {
+    // Emulator already connected (during HMR)
+  }
 }
 
 export default app;

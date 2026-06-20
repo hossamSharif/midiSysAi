@@ -1,11 +1,13 @@
 /**
  * NetworkStatus Component
- * FR-011: Offline capability indicator
+ * FR-011: Offline capability indicator with sync status
  * T072: Network connectivity detection and offline indicator
+ * Shows three states: offline (amber), syncing (blue), back online (green)
  */
 
-import React, { useState, useEffect } from 'react';
-import { Wifi, WifiOff } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Wifi, WifiOff, RefreshCw } from 'lucide-react';
+import { useConnectivity } from '../contexts/ConnectivityContext';
 
 interface NetworkStatusProps {
   t: (key: string) => string;
@@ -13,44 +15,72 @@ interface NetworkStatusProps {
 }
 
 const NetworkStatus: React.FC<NetworkStatusProps> = ({ t, isRTL }) => {
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const { isOnline, isSyncing } = useConnectivity();
   const [showBanner, setShowBanner] = useState(false);
-  const [wasOffline, setWasOffline] = useState(false);
+  const [bannerState, setBannerState] = useState<'offline' | 'syncing' | 'synced'>('synced');
+  const wasOfflineRef = useRef(false);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
-
-    const handleOnline = () => {
-      setIsOnline(true);
-      if (wasOffline) {
-        setShowBanner(true);
-        // Hide the "back online" message after 3 seconds
-        timeoutId = setTimeout(() => setShowBanner(false), 3000);
-      }
-    };
-
-    const handleOffline = () => {
-      setIsOnline(false);
-      setWasOffline(true);
+    if (!isOnline) {
+      // Device went offline
+      wasOfflineRef.current = true;
+      setBannerState('offline');
       setShowBanner(true);
-    };
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+    } else if (isSyncing && wasOfflineRef.current) {
+      // Back online but still syncing pending writes
+      setBannerState('syncing');
+      setShowBanner(true);
+    } else if (isOnline && wasOfflineRef.current) {
+      // Back online and fully synced
+      setBannerState('synced');
+      setShowBanner(true);
+      timeoutRef.current = setTimeout(() => {
+        setShowBanner(false);
+        wasOfflineRef.current = false;
+      }, 3000);
+    }
 
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-      if (timeoutId !== null) {
-        clearTimeout(timeoutId);
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
       }
     };
-  }, [wasOffline]);
+  }, [isOnline, isSyncing]);
 
-  // Don't render anything if online and banner shouldn't show
-  if (isOnline && !showBanner) {
+  if (!showBanner) {
     return null;
   }
+
+  const bannerStyles = {
+    offline: 'bg-amber-500 text-white',
+    syncing: 'bg-blue-500 text-white',
+    synced: 'bg-green-500 text-white',
+  };
+
+  const bannerContent = {
+    offline: {
+      icon: <WifiOff size={18} className="animate-pulse" aria-hidden="true" />,
+      text: t('offline'),
+      subtext: t('offline_changes_queued'),
+    },
+    syncing: {
+      icon: <RefreshCw size={18} className="animate-spin" aria-hidden="true" />,
+      text: t('syncing'),
+      subtext: null,
+    },
+    synced: {
+      icon: <Wifi size={18} aria-hidden="true" />,
+      text: t('all_synced'),
+      subtext: null,
+    },
+  };
+
+  const content = bannerContent[bannerState];
 
   return (
     <div
@@ -58,25 +88,18 @@ const NetworkStatus: React.FC<NetworkStatusProps> = ({ t, isRTL }) => {
         fixed bottom-4 ${isRTL ? 'left-4' : 'right-4'} z-50
         flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg
         transition-all duration-300 transform
-        ${isOnline
-          ? 'bg-green-500 text-white animate-fade-in'
-          : 'bg-amber-500 text-white'
-        }
+        ${bannerStyles[bannerState]}
       `}
       role="alert"
       aria-live="polite"
     >
-      {isOnline ? (
-        <>
-          <Wifi size={18} aria-hidden="true" />
-          <span className="text-sm font-medium">{t('back_online')}</span>
-        </>
-      ) : (
-        <>
-          <WifiOff size={18} className="animate-pulse" aria-hidden="true" />
-          <span className="text-sm font-medium">{t('offline')}</span>
-        </>
-      )}
+      {content.icon}
+      <div className="flex flex-col">
+        <span className="text-sm font-medium">{content.text}</span>
+        {content.subtext && (
+          <span className="text-xs opacity-80">{content.subtext}</span>
+        )}
+      </div>
     </div>
   );
 };

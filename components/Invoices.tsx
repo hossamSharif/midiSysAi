@@ -2,7 +2,7 @@
  * T038: Invoices.tsx updated to use Firestore CRUD via ClinicContext
  */
 
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Plus,
   Search,
@@ -26,7 +26,15 @@ import {
   MessageSquare,
   Phone,
   Paperclip,
-  Loader2
+  Loader2,
+  ArrowUp,
+  ArrowDown,
+  Play,
+  Check,
+  CheckCircle,
+  ChevronLeft,
+  ChevronRight,
+  Printer
 } from 'lucide-react';
 import { Invoice, InvoiceAttachment, User as UserType, UserRole, Doctor, QueueItem, QueueStatus, PriorityLevel } from '../types';
 import { useClinic, useAuth } from '../contexts';
@@ -70,15 +78,19 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
     doctors,
     services,
     settings,
+    queue,
     addInvoiceAtomic,
     updateInvoiceAtomic,
     deleteInvoiceAtomic,
+    setQueueStatus,
+    reorderQueueItems,
   } = useClinic();
 
   const [showModal, setShowModal] = useState(false);
   const [editInvoice, setEditInvoice] = useState<Invoice | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'PAID' | 'UNPAID'>('all');
+  const [doctorFilter, setDoctorFilter] = useState<string>('all');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [newInvoice, setNewInvoice] = useState<Partial<Invoice>>({
     patientName: '',
@@ -97,6 +109,27 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const [attachmentError, setAttachmentError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Attachment lightbox (preview images without opening the invoice)
+  const [lightbox, setLightbox] = useState<{ images: InvoiceAttachment[]; index: number } | null>(null);
+  // Row overflow menu (Edit / Delete / Print) and in-flight row action guard
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  // Fixed-position coords for the row menu so it escapes the table's overflow clipping
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Compute the menu anchor from the trigger button, flipping up when there's no room below
+  const openRowMenu = (id: string, e: React.MouseEvent<HTMLButtonElement>) => {
+    if (openMenuId === id) { setOpenMenuId(null); setMenuPos(null); return; }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const MENU_W = 176; // w-44
+    const MENU_H = 150; // approx height (3 items + divider)
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const top = spaceBelow < MENU_H + 8 ? rect.top - MENU_H - 4 : rect.bottom + 4;
+    // Anchor to the button edge nearest the menu (RTL opens to the left)
+    const left = isRTL ? rect.left : rect.right - MENU_W;
+    setMenuPos({ top, left: Math.max(8, left) });
+    setOpenMenuId(id);
+  };
 
   const { user: authUser } = useAuth();
   const clinicId = authUser?.clinicId;
@@ -109,9 +142,10 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
       const matchesSearch = inv.patientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
                             inv.id.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesStatus = statusFilter === 'all' || inv.status === statusFilter;
-      return matchesSearch && matchesStatus;
+      const matchesDoctor = doctorFilter === 'all' || inv.doctorId === doctorFilter;
+      return matchesSearch && matchesStatus && matchesDoctor;
     });
-  }, [invoices, searchTerm, statusFilter]);
+  }, [invoices, searchTerm, statusFilter, doctorFilter]);
 
   const handleSelectAll = () => {
     if (selectedIds.size === filteredInvoices.length) {
@@ -127,6 +161,114 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
     else next.add(id);
     setSelectedIds(next);
   };
+
+  // --- Queue integration -----------------------------------------------------
+  // An invoice's patient lives on the waiting list only while active (WAITING or
+  // IN_PROGRESS). Resolve the live queue entry behind each invoice, preferring the
+  // stored link (queueItemId) and falling back to patient identity for legacy rows.
+  const activeQueue = useMemo(
+    () => queue.filter(q => q.status === QueueStatus.WAITING || q.status === QueueStatus.IN_PROGRESS),
+    [queue]
+  );
+
+  const getQueueEntry = useMemo(() => {
+    const byId = new Map(activeQueue.map(q => [q.id, q]));
+    // Queue entries already owned by a specific invoice's stored link must not be
+    // heuristically claimed by an older invoice for the same patient.
+    const linkedIds = new Set(invoices.map(i => i.queueItemId).filter(Boolean));
+    return (inv: Invoice): QueueItem | undefined => {
+      if (inv.queueItemId && byId.has(inv.queueItemId)) return byId.get(inv.queueItemId);
+      return activeQueue.find(q =>
+        !linkedIds.has(q.id) &&
+        q.doctorId === inv.doctorId &&
+        q.patientName === inv.patientName &&
+        (!inv.patientPhone || !q.patientPhone || q.patientPhone === inv.patientPhone)
+      );
+    };
+  }, [activeQueue, invoices]);
+
+  // Waiting entries ordered as the waiting list shows them (used for up/down moves).
+  const waitingSorted = useMemo(
+    () => queue
+      .filter(q => q.status === QueueStatus.WAITING)
+      .slice()
+      .sort((a, b) => ((a as any).order ?? 0) - ((b as any).order ?? 0)),
+    [queue]
+  );
+
+  // Display order: active patients float to the top (in-service, then waiting by queue
+  // order) so the ↑/↓ controls visibly move rows like the waiting list; finished/legacy
+  // invoices follow as a date-sorted ledger (newest first).
+  const sortedInvoices = useMemo(() => {
+    const rank = (inv: Invoice): number => {
+      const e = getQueueEntry(inv);
+      if (e?.status === QueueStatus.IN_PROGRESS) return 0;
+      if (e?.status === QueueStatus.WAITING) return 1;
+      return 2;
+    };
+    return filteredInvoices.slice().sort((a, b) => {
+      const ra = rank(a);
+      const rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      if (ra === 2) return toDate(b.createdAt).getTime() - toDate(a.createdAt).getTime();
+      const ea = getQueueEntry(a);
+      const eb = getQueueEntry(b);
+      return ((ea as any)?.order ?? 0) - ((eb as any)?.order ?? 0);
+    });
+  }, [filteredInvoices, getQueueEntry]);
+
+  // Left accent + subtle tint driven by queue state first, then nothing (paid is a pill).
+  const rowStyle = (entry?: QueueItem): { accent: string; tint: string } => {
+    if (entry?.status === QueueStatus.IN_PROGRESS) return { accent: 'border-blue-500', tint: 'bg-blue-50/40' };
+    if (entry?.status === QueueStatus.WAITING) return { accent: 'border-amber-400', tint: 'bg-amber-50/40' };
+    return { accent: 'border-slate-200', tint: '' };
+  };
+
+  // Guard a row-scoped async action so its buttons disable while it is in flight.
+  const runRowAction = async (id: string, fn: () => Promise<unknown>) => {
+    setBusyId(id);
+    try { await fn(); } finally { setBusyId(null); }
+  };
+
+  // Move a waiting patient up/down by swapping order with the adjacent waiting entry.
+  const handleReorder = (entry: QueueItem, direction: 'up' | 'down') => {
+    const idx = waitingSorted.findIndex(q => q.id === entry.id);
+    if (idx === -1) return;
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= waitingSorted.length) return;
+    const a = waitingSorted[idx];
+    const b = waitingSorted[targetIdx];
+    const aOrder = (a as any).order ?? 0;
+    const bOrder = (b as any).order ?? 0;
+    runRowAction(entry.id, () => reorderQueueItems([
+      { id: a.id, order: bOrder },
+      { id: b.id, order: aOrder },
+    ]));
+  };
+
+  // Toggle the invoice's paid status via the atomic path so clinic balances stay correct.
+  const togglePaid = (inv: Invoice) => {
+    const commissions = buildCommissions(inv, doctors);
+    const nextStatus: Invoice['status'] = inv.status === 'PAID' ? 'UNPAID' : 'PAID';
+    runRowAction(inv.id, () => updateInvoiceAtomic(inv.id, { status: nextStatus }, commissions, commissions, inv));
+  };
+
+  const openLightbox = (inv: Invoice) => {
+    const images = getAttachments(inv);
+    if (images.length) setLightbox({ images, index: 0 });
+  };
+
+  // Keyboard navigation for the attachment lightbox.
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightbox(null);
+      else if (e.key === 'ArrowRight') setLightbox(lb => lb ? { ...lb, index: (lb.index + 1) % lb.images.length } : lb);
+      else if (e.key === 'ArrowLeft') setLightbox(lb => lb ? { ...lb, index: (lb.index - 1 + lb.images.length) % lb.images.length } : lb);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightbox]);
 
   const handleAddService = (serviceId: string, isEdit: boolean = false) => {
     const service = services.find(s => s.id === serviceId);
@@ -458,6 +600,23 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
         </button>
       </div>
 
+      {/* Doctor filter chips */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1" aria-label={t('filter_by_doctor')}>
+        {[{ id: 'all', name: t('all_doctors') }, ...doctors].map(d => (
+          <button
+            key={d.id}
+            onClick={() => setDoctorFilter(d.id)}
+            className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold border transition-all ${
+              doctorFilter === d.id
+                ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {d.name}
+          </button>
+        ))}
+      </div>
+
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden relative">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
@@ -473,43 +632,63 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                     </button>
                   </th>
                 )}
-                <th className={`px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider ${isRTL ? 'text-right' : ''}`}>ID</th>
                 <th className={`px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider ${isRTL ? 'text-right' : ''}`}>{t('patient')}</th>
-                <th className={`px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider ${isRTL ? 'text-right' : ''}`}>{t('doctor')}</th>
                 <th className={`px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider ${isRTL ? 'text-right' : ''}`}>{t('status')}</th>
                 <th className={`px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider ${isRTL ? 'text-right' : ''}`}>{t('amount')}</th>
                 <th className={`px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider ${isRTL ? 'text-right' : ''}`}>{t('action')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredInvoices.slice().reverse().map((inv) => (
+              {sortedInvoices.map((inv) => {
+                const entry = getQueueEntry(inv);
+                const { accent, tint } = rowStyle(entry);
+                const attachments = getAttachments(inv);
+                const isBusy = busyId === inv.id;
+                const selected = selectedIds.has(inv.id);
+                const accentSide = isRTL ? 'border-r-4' : 'border-l-4';
+                const wIdx = entry ? waitingSorted.findIndex(q => q.id === entry.id) : -1;
+                const isWaiting = entry?.status === QueueStatus.WAITING;
+                const isInProgress = entry?.status === QueueStatus.IN_PROGRESS;
+                return (
                 <tr
                   key={inv.id}
-                  className={`transition-colors cursor-pointer group ${selectedIds.has(inv.id) ? 'bg-blue-50/50' : 'hover:bg-slate-50/50'}`}
+                  className={`transition-colors cursor-pointer group ${accentSide} ${accent} ${selected ? 'bg-blue-50/60' : `${tint} hover:bg-slate-50/60`}`}
                   onClick={() => setViewInvoice(inv)}
                 >
                   {isAdmin && (
                     <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
                       <button onClick={() => toggleSelect(inv.id)} className="text-slate-400 hover:text-blue-600 transition-colors" aria-label={isRTL ? 'تحديد الفاتورة' : 'Select invoice'}>
-                        {selectedIds.has(inv.id) ? <CheckSquare size={20} className="text-blue-600" aria-hidden="true" /> : <Square size={20} aria-hidden="true" />}
+                        {selected ? <CheckSquare size={20} className="text-blue-600" aria-hidden="true" /> : <Square size={20} aria-hidden="true" />}
                       </button>
                     </td>
                   )}
-                  <td className="px-6 py-4 text-sm font-semibold text-blue-600">{inv.id}</td>
                   <td className="px-6 py-4">
-                    <div className="text-sm font-medium text-slate-800">{inv.patientName}</div>
-                    <div className="text-[10px] text-slate-400 font-bold">{toDate(inv.createdAt).toLocaleDateString()}</div>
+                    <div className="text-sm font-bold text-slate-800">{inv.patientName}</div>
+                    <div className="flex items-center gap-1.5 text-[10px] text-slate-400 font-bold mt-0.5">
+                      <Stethoscope size={10} className="text-slate-300" aria-hidden="true" /> {inv.doctorName}
+                      <span className="text-slate-300">·</span>
+                      {toDate(inv.createdAt).toLocaleDateString()}
+                      <span className="text-slate-300">·</span>
+                      <span className="text-slate-400/80">#{inv.id.slice(0, 6)}</span>
+                    </div>
                     {inv.comments && (
-                      <div className="text-[10px] text-blue-400 truncate max-w-[200px] mt-0.5" title={inv.comments}>
-                        <MessageSquare size={9} className="inline mr-1" /> {inv.comments}
+                      <div className="text-[10px] text-blue-400 truncate max-w-[220px] mt-0.5" title={inv.comments}>
+                        <MessageSquare size={9} className="inline mr-1" aria-hidden="true" /> {inv.comments}
                       </div>
                     )}
                   </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">{inv.doctorName}</td>
                   <td className="px-6 py-4">
-                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-tight ${inv.status === 'PAID' ? 'bg-emerald-100 text-emerald-600' : 'bg-amber-100 text-amber-600'}`}>
-                      {inv.status === 'PAID' ? t('paid_status') : t('unpaid_status')}
-                    </span>
+                    <div className="flex flex-col items-start gap-1.5">
+                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-tight ${inv.status === 'PAID' ? 'bg-emerald-100 text-emerald-600' : 'bg-amber-100 text-amber-600'}`}>
+                        {inv.status === 'PAID' ? t('paid_status') : t('unpaid_status')}
+                      </span>
+                      {entry && (
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-tight ${isInProgress ? 'bg-blue-100 text-blue-600' : 'bg-amber-50 text-amber-500 border border-amber-200'}`}>
+                          {isInProgress ? <Play size={9} className="fill-current" aria-hidden="true" /> : <Hash size={9} aria-hidden="true" />}
+                          {isInProgress ? t('status_in_service') : t('status_waiting')}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-6 py-4">
                     <div className="text-sm font-bold text-slate-800">{settings.currencySymbol}{inv.netAmount.toLocaleString()}</div>
@@ -519,48 +698,145 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                       </div>
                     )}
                   </td>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-2">
+                  <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
+                    <div className={`flex items-center gap-1 ${isRTL ? 'justify-start' : 'justify-end'}`}>
+                      {/* Queue: reorder + start (waiting only) */}
+                      {isWaiting && (
+                        <div className="hidden md:flex items-center">
+                          <button
+                            onClick={() => handleReorder(entry!, 'up')}
+                            disabled={isBusy || wIdx <= 0}
+                            title={t('move_up')}
+                            aria-label={t('move_up')}
+                            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                          >
+                            <ArrowUp size={15} aria-hidden="true" />
+                          </button>
+                          <button
+                            onClick={() => handleReorder(entry!, 'down')}
+                            disabled={isBusy || wIdx === waitingSorted.length - 1}
+                            title={t('move_down')}
+                            aria-label={t('move_down')}
+                            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                          >
+                            <ArrowDown size={15} aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+                      {isWaiting && (
+                        <button
+                          onClick={() => runRowAction(entry!.id, () => setQueueStatus(entry!.id, QueueStatus.IN_PROGRESS))}
+                          disabled={isBusy}
+                          title={t('call_next')}
+                          className="flex items-center gap-1 bg-slate-900 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-black hover:bg-blue-600 transition-all active:scale-95 disabled:opacity-50"
+                        >
+                          {isBusy ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Play size={13} className="fill-current" aria-hidden="true" />}
+                          <span className="hidden lg:inline">{t('call_next')}</span>
+                        </button>
+                      )}
+                      {isInProgress && (
+                        <button
+                          onClick={() => runRowAction(entry!.id, () => setQueueStatus(entry!.id, QueueStatus.COMPLETED))}
+                          disabled={isBusy}
+                          title={t('finish')}
+                          className="flex items-center gap-1 bg-emerald-500 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-black hover:bg-emerald-600 transition-all active:scale-95 disabled:opacity-50"
+                        >
+                          {isBusy ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Check size={13} aria-hidden="true" />}
+                          <span className="hidden lg:inline">{t('finish')}</span>
+                        </button>
+                      )}
+                      {/* Paid status toggle */}
                       <button
-                        title={t('edit_invoice')}
-                        aria-label={isRTL ? 'تعديل الفاتورة' : 'Edit invoice'}
-                        className="p-2 text-slate-400 hover:text-blue-600 transition-colors"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          // Normalize legacy single-image invoices so edits operate on the array.
-                          setEditInvoice({ ...inv, attachments: getAttachments(inv) });
-                        }}
+                        onClick={() => togglePaid(inv)}
+                        disabled={isBusy}
+                        title={inv.status === 'PAID' ? t('mark_unpaid') : t('mark_paid')}
+                        aria-label={inv.status === 'PAID' ? t('mark_unpaid') : t('mark_paid')}
+                        className={`p-2 rounded-lg transition-colors disabled:opacity-50 ${inv.status === 'PAID' ? 'text-emerald-500 hover:bg-emerald-50' : 'text-amber-500 hover:bg-amber-50'}`}
                       >
-                        <Edit2 size={16} aria-hidden="true" />
+                        {inv.status === 'PAID' ? <CheckCircle size={16} aria-hidden="true" /> : <DollarSign size={16} aria-hidden="true" />}
                       </button>
-                      <button
-                        title={t('delete_invoice')}
-                        aria-label={isRTL ? 'حذف الفاتورة' : 'Delete invoice'}
-                        className="p-2 text-slate-400 hover:text-red-600 transition-colors"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteInvoice(inv);
-                        }}
-                      >
-                        <Trash2 size={16} aria-hidden="true" />
-                      </button>
-                      <button
-                        className="p-2 text-slate-400 hover:text-blue-600 transition-colors"
-                        aria-label={isRTL ? 'عرض الفاتورة' : 'View invoice'}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setViewInvoice(inv);
-                        }}
-                      >
-                        <Download size={18} aria-hidden="true" />
-                      </button>
+                      {/* Attachment thumbnail (generic placeholder) */}
+                      {attachments.length > 0 && (
+                        <button
+                          onClick={() => openLightbox(inv)}
+                          title={t('preview_attachments')}
+                          aria-label={t('preview_attachments')}
+                          className="relative shrink-0 hidden sm:block"
+                        >
+                          <img
+                            src="/thumbnail.jpeg"
+                            alt={t('attachment')}
+                            className="w-8 h-8 rounded-md object-cover border border-slate-200 shadow-sm"
+                          />
+                          {attachments.length > 1 && (
+                            <span className="absolute -top-1 -right-1 bg-blue-600 text-white text-[9px] font-black rounded-full min-w-[15px] h-[15px] px-1 flex items-center justify-center">
+                              {attachments.length}
+                            </span>
+                          )}
+                        </button>
+                      )}
+                      {/* Attachment preview */}
+                      {attachments.length > 0 && (
+                        <button
+                          onClick={() => openLightbox(inv)}
+                          title={t('preview_attachments')}
+                          aria-label={t('preview_attachments')}
+                          className="flex items-center gap-0.5 px-2 py-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        >
+                          <Paperclip size={15} aria-hidden="true" />
+                          <span className="text-[11px] font-black">{attachments.length}</span>
+                        </button>
+                      )}
+                      {/* Overflow: edit / print / delete */}
+                      <div className="relative">
+                        <button
+                          onClick={(e) => openRowMenu(inv.id, e)}
+                          title={t('more_actions')}
+                          aria-label={t('more_actions')}
+                          aria-haspopup="menu"
+                          aria-expanded={openMenuId === inv.id}
+                          className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                        >
+                          <MoreVertical size={16} aria-hidden="true" />
+                        </button>
+                        {openMenuId === inv.id && menuPos && (
+                          <>
+                            <div className="fixed inset-0 z-40" onClick={() => { setOpenMenuId(null); setMenuPos(null); }} />
+                            <div role="menu" style={{ top: menuPos.top, left: menuPos.left }} className="fixed z-50 w-44 bg-white rounded-xl shadow-xl border border-slate-100 py-1 animate-in fade-in zoom-in-95 duration-150">
+                              <button
+                                role="menuitem"
+                                onClick={() => { setOpenMenuId(null); setEditInvoice({ ...inv, attachments: getAttachments(inv) }); }}
+                                className={`w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors ${isRTL ? 'flex-row-reverse text-right' : 'text-left'}`}
+                              >
+                                <Edit2 size={15} className="text-slate-400" aria-hidden="true" /> {t('edit_invoice')}
+                              </button>
+                              <button
+                                role="menuitem"
+                                onClick={() => { setOpenMenuId(null); setViewInvoice(inv); }}
+                                className={`w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors ${isRTL ? 'flex-row-reverse text-right' : 'text-left'}`}
+                              >
+                                <Printer size={15} className="text-slate-400" aria-hidden="true" /> {isRTL ? 'عرض / طباعة' : 'View / Print'}
+                              </button>
+                              <div className="my-1 border-t border-slate-100" />
+                              <button
+                                role="menuitem"
+                                onClick={() => { setOpenMenuId(null); handleDeleteInvoice(inv); }}
+                                className={`w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-bold text-red-500 hover:bg-red-50 transition-colors ${isRTL ? 'flex-row-reverse text-right' : 'text-left'}`}
+                              >
+                                <Trash2 size={15} aria-hidden="true" /> {t('delete_invoice')}
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
               {filteredInvoices.length === 0 && (
                 <tr>
-                  <td colSpan={isAdmin ? 7 : 6} className="px-6 py-12 text-center text-slate-400 italic">
+                  <td colSpan={isAdmin ? 5 : 4} className="px-6 py-12 text-center text-slate-400 italic">
                     {isRTL ? "لا يوجد فواتير مطابقة للبحث" : "No matching invoices found"}
                   </td>
                 </tr>
@@ -670,7 +946,7 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                   type="date"
                   required
                   className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition-all font-bold text-sm"
-                  value={new Date((editInvoice ? editInvoice.createdAt : newInvoice.createdAt) || Date.now()).toISOString().split('T')[0]}
+                  value={toDate(editInvoice ? editInvoice.createdAt : newInvoice.createdAt).toISOString().split('T')[0]}
                   onChange={(e) => {
                     const ms = new Date(e.target.value).getTime();
                     if (isNaN(ms)) return;
@@ -874,8 +1150,8 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
 
       {viewInvoice && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300 print:bg-white print:static print:p-0">
-          <div className="bg-white w-full max-w-xl rounded-[2.5rem] shadow-2xl p-0 overflow-hidden scale-in-center print:shadow-none print:rounded-none print:max-w-full">
-            <div className="bg-slate-900 p-8 text-white flex justify-between items-start print:bg-white print:text-slate-900 print:p-6 print:border-b print:border-slate-200">
+          <div className="bg-white w-full max-w-xl rounded-[2.5rem] shadow-2xl p-0 overflow-hidden flex flex-col max-h-[90vh] scale-in-center print:shadow-none print:rounded-none print:max-w-full print:max-h-full print:overflow-visible">
+            <div className="bg-slate-900 p-8 text-white flex justify-between items-start shrink-0 print:bg-white print:text-slate-900 print:p-6 print:border-b print:border-slate-200">
               <div>
                 <div className="flex items-center gap-3 mb-4">
                   {settings.logoUrl ? (
@@ -908,7 +1184,7 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
               </button>
             </div>
 
-            <div className="p-8 space-y-8 print:p-6">
+            <div className="p-8 space-y-8 overflow-y-auto print:p-6 print:overflow-visible">
               <div className="grid grid-cols-2 gap-8">
                 <div className="space-y-1">
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
@@ -981,15 +1257,21 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
                     <Paperclip size={12} className="text-blue-500" /> {t('attachment')}
                   </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {getAttachments(viewInvoice).map((att) => (
-                      <a key={att.path || att.url} href={att.url} target="_blank" rel="noopener noreferrer" className="block">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 print:hidden">
+                    {getAttachments(viewInvoice).map((att, i) => (
+                      <button
+                        key={att.path || att.url}
+                        type="button"
+                        onClick={() => setLightbox({ images: getAttachments(viewInvoice), index: i })}
+                        className="block group/att"
+                        aria-label={t('preview_attachments')}
+                      >
                         <img
                           src={att.url}
                           alt={t('attachment')}
-                          className="w-full h-32 object-cover rounded-2xl border border-slate-200 bg-slate-50"
+                          className="w-full h-32 object-cover rounded-2xl border border-slate-200 bg-slate-50 transition-transform group-hover/att:scale-[1.02]"
                         />
-                      </a>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -1015,6 +1297,62 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center p-4 sm:p-8 bg-slate-900/80 backdrop-blur-md animate-in fade-in duration-200"
+          onClick={() => setLightbox(null)}
+        >
+          <button
+            onClick={() => setLightbox(null)}
+            className="absolute top-5 right-5 text-white/70 hover:text-white p-2 bg-white/10 rounded-xl transition-colors"
+            aria-label={isRTL ? 'إغلاق' : 'Close'}
+          >
+            <X size={26} aria-hidden="true" />
+          </button>
+
+          {lightbox.images.length > 1 && (
+            <span className="absolute top-6 left-1/2 -translate-x-1/2 text-white/80 text-sm font-black tracking-widest">
+              {lightbox.index + 1} / {lightbox.images.length}
+            </span>
+          )}
+
+          {lightbox.images.length > 1 && (
+            <button
+              onClick={(e) => { e.stopPropagation(); setLightbox(lb => lb ? { ...lb, index: (lb.index - 1 + lb.images.length) % lb.images.length } : lb); }}
+              className={`absolute ${isRTL ? 'right-4' : 'left-4'} top-1/2 -translate-y-1/2 text-white/70 hover:text-white p-3 bg-white/10 hover:bg-white/20 rounded-2xl transition-all`}
+              aria-label={isRTL ? 'السابق' : 'Previous'}
+            >
+              {isRTL ? <ChevronRight size={28} aria-hidden="true" /> : <ChevronLeft size={28} aria-hidden="true" />}
+            </button>
+          )}
+
+          <img
+            key={lightbox.images[lightbox.index].url || lightbox.index}
+            src={lightbox.images[lightbox.index].url || '/thumbnail.jpeg'}
+            alt={t('attachment')}
+            onClick={(e) => e.stopPropagation()}
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (!img.dataset.fallback) {
+                img.dataset.fallback = '1';
+                img.src = '/thumbnail.jpeg';
+              }
+            }}
+            className="max-h-[85vh] max-w-[90vw] min-h-[160px] min-w-[160px] object-contain rounded-2xl shadow-2xl bg-white"
+          />
+
+          {lightbox.images.length > 1 && (
+            <button
+              onClick={(e) => { e.stopPropagation(); setLightbox(lb => lb ? { ...lb, index: (lb.index + 1) % lb.images.length } : lb); }}
+              className={`absolute ${isRTL ? 'left-4' : 'right-4'} top-1/2 -translate-y-1/2 text-white/70 hover:text-white p-3 bg-white/10 hover:bg-white/20 rounded-2xl transition-all`}
+              aria-label={isRTL ? 'التالي' : 'Next'}
+            >
+              {isRTL ? <ChevronLeft size={28} aria-hidden="true" /> : <ChevronRight size={28} aria-hidden="true" />}
+            </button>
+          )}
         </div>
       )}
     </div>
