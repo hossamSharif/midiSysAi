@@ -12,7 +12,6 @@ import {
   Activity,
   AlertCircle,
   ArrowLeft,
-  Clock,
   BookOpen,
   Eye,
   EyeOff
@@ -227,9 +226,9 @@ const App: React.FC = () => {
 
   const menuItems = [
     { id: 'dashboard', label: t('dashboard'), icon: LayoutDashboard, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST], permission: 'dashboard' },
-    { id: 'queue', label: t('queue'), icon: Clock, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST], permission: null }, // Always available
-    { id: 'daily_accounts', label: t('daily_accounts'), icon: BookOpen, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST], permission: 'dailyAccounts' },
     { id: 'invoices', label: t('invoices'), icon: FileText, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST], permission: null }, // Always available
+    { id: 'daily_accounts', label: t('daily_accounts'), icon: BookOpen, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST], permission: 'dailyAccounts' },
+    // Waiting list (queue) intentionally hidden from sidebar; route still reachable programmatically
     { id: 'doctors', label: t('doctors'), icon: Stethoscope, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST], permission: 'doctors' },
     { id: 'expenses', label: t('expenses'), icon: CreditCard, roles: [UserRole.ADMIN, UserRole.RECEPTIONIST], permission: 'expenses' },
     { id: 'services', label: t('services'), icon: Activity, roles: [UserRole.ADMIN], permission: 'services' },
