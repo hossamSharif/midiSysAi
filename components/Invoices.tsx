@@ -105,6 +105,9 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
   // Priority for the waiting-list entry created alongside a new invoice
   const [newPriority, setNewPriority] = useState<PriorityLevel>(PriorityLevel.NORMAL);
   const [validationErrors, setValidationErrors] = useState<{doctor?: string; services?: string}>({});
+  // Save-in-flight guard + error message for the create/edit invoice modal
+  const [isSaving, setIsSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   // Attachment upload flow (mirrors the clinic-logo upload in SettingsTab)
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const [attachmentError, setAttachmentError] = useState('');
@@ -195,6 +198,18 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
       .sort((a, b) => ((a as any).order ?? 0) - ((b as any).order ?? 0)),
     [queue]
   );
+
+  // Per-doctor waiting position: each doctor's waiting list is numbered
+  // independently starting at 1 (waitingSorted is already ordered by `order`).
+  const doctorWaitingPositions = useMemo(() => {
+    const counters: Record<string, number> = {};
+    const map: Record<string, number> = {};
+    for (const item of waitingSorted) {
+      counters[item.doctorId] = (counters[item.doctorId] || 0) + 1;
+      map[item.id] = counters[item.doctorId];
+    }
+    return map;
+  }, [waitingSorted]);
 
   // Display order: active patients float to the top (in-service, then waiting by queue
   // order) so the ↑/↓ controls visibly move rows like the waiting list; finished/legacy
@@ -406,9 +421,24 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
     const oldCommissions = buildCommissions(original, doctors);
     const newCommissions = buildCommissions({ ...editInvoice, ...updatedFields } as Invoice, doctors);
 
-    await updateInvoiceAtomic(editInvoice.id, updatedFields, oldCommissions, newCommissions, original);
+    // Guard against double-submit while the atomic write is in flight (prevents duplicates)
+    if (isSaving) return;
+    setIsSaving(true);
+    setSubmitError('');
 
-    setEditInvoice(null);
+    try {
+      const ok = await updateInvoiceAtomic(editInvoice.id, updatedFields, oldCommissions, newCommissions, original);
+      if (!ok) {
+        // Keep the modal open so the user can retry without losing their edits
+        setSubmitError(t('save_failed'));
+        return;
+      }
+      setEditInvoice(null);
+    } catch {
+      setSubmitError(t('save_failed'));
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -478,13 +508,30 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
 
     // Single atomic batch write: invoice + doctor commissions + balance + queue entry
     const commissions = buildCommissions(invoice as Invoice, doctors);
-    await addInvoiceAtomic(invoice, commissions, queueItem);
 
-    setShowModal(false);
-    setNewInvoice({ patientName: '', patientPhone: '', doctorId: '', services: [], paymentMethod: 'CASH', status: 'PAID', comments: '', createdAt: Date.now(), attachments: [] });
-    setNewPriority(PriorityLevel.NORMAL);
-    setAttachmentError('');
-    setValidationErrors({});
+    // Guard against double-submit while the atomic write is in flight (prevents duplicate invoices)
+    if (isSaving) return;
+    setIsSaving(true);
+    setSubmitError('');
+
+    try {
+      const ok = await addInvoiceAtomic(invoice, commissions, queueItem);
+      if (!ok) {
+        // Keep the modal open so the user can retry without losing their input
+        setSubmitError(t('save_failed'));
+        return;
+      }
+
+      setShowModal(false);
+      setNewInvoice({ patientName: '', patientPhone: '', doctorId: '', services: [], paymentMethod: 'CASH', status: 'PAID', comments: '', createdAt: Date.now(), attachments: [] });
+      setNewPriority(PriorityLevel.NORMAL);
+      setAttachmentError('');
+      setValidationErrors({});
+    } catch {
+      setSubmitError(t('save_failed'));
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const getDoctorName = (id?: string) => {
@@ -685,7 +732,9 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                       {entry && (
                         <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-tight ${isInProgress ? 'bg-blue-100 text-blue-600' : 'bg-amber-50 text-amber-500 border border-amber-200'}`}>
                           {isInProgress ? <Play size={9} className="fill-current" aria-hidden="true" /> : <Hash size={9} aria-hidden="true" />}
-                          {isInProgress ? t('status_in_service') : t('status_waiting')}
+                          {isInProgress
+                            ? t('status_in_service')
+                            : `${t('status_waiting')} ${doctorWaitingPositions[entry.id] ?? ''}`.trim()}
                         </span>
                       )}
                     </div>
@@ -853,7 +902,7 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
               <h3 className="text-2xl font-black text-slate-800 tracking-tight">
                 {editInvoice ? t('edit_invoice') : t('create_invoice')}
               </h3>
-              <button onClick={() => { setShowModal(false); setEditInvoice(null); setValidationErrors({}); }} className="text-slate-400 hover:text-slate-600 transition-colors" aria-label={isRTL ? 'إغلاق' : 'Close'}>
+              <button type="button" disabled={isSaving} onClick={() => { setShowModal(false); setEditInvoice(null); setValidationErrors({}); setSubmitError(''); }} className="text-slate-400 hover:text-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed" aria-label={isRTL ? 'إغلاق' : 'Close'}>
                 <X size={28} aria-hidden="true" />
               </button>
             </div>
@@ -1139,9 +1188,15 @@ const Invoices: React.FC<InvoicesProps> = ({ user, t, viewInvoice, setViewInvoic
                 </div>
               </div>
 
+              {submitError && (
+                <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
+                  <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
+                  {submitError}
+                </div>
+              )}
               <div className="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t border-slate-100">
-                <button type="button" onClick={() => { setShowModal(false); setEditInvoice(null); setValidationErrors({}); }} className="px-8 py-4 text-slate-500 font-black hover:bg-slate-50 rounded-2xl transition-all">{t('cancel')}</button>
-                <button type="submit" className="px-12 py-4 bg-blue-600 text-white font-black rounded-2xl shadow-xl hover:bg-blue-700 transition-all active:scale-95">{t('confirm')}</button>
+                <button type="button" disabled={isSaving} onClick={() => { setShowModal(false); setEditInvoice(null); setValidationErrors({}); setSubmitError(''); }} className="px-8 py-4 text-slate-500 font-black hover:bg-slate-50 rounded-2xl transition-all disabled:opacity-50 disabled:cursor-not-allowed">{t('cancel')}</button>
+                <button type="submit" disabled={isSaving} className="px-12 py-4 bg-blue-600 text-white font-black rounded-2xl shadow-xl hover:bg-blue-700 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">{isSaving ? <><Loader2 size={18} className="animate-spin" aria-hidden="true" /> {t('saving')}</> : t('confirm')}</button>
               </div>
             </form>
           </div>

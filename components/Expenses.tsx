@@ -14,7 +14,9 @@ import {
   Edit2,
   Calendar,
   Wallet,
-  CreditCard
+  CreditCard,
+  Loader2,
+  AlertCircle
 } from 'lucide-react';
 import { Expense, UserRole, User } from '../types';
 import { useClinic } from '../contexts';
@@ -40,6 +42,8 @@ const Expenses: React.FC<ExpensesProps> = ({ user, t }) => {
 
   const [showForm, setShowForm] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [expenseForm, setExpenseForm] = useState<Partial<Expense>>({
@@ -65,42 +69,60 @@ const Expenses: React.FC<ExpensesProps> = ({ user, t }) => {
 
     if (!amount || !description) return;
 
-    if (editingExpense) {
-      const updatedExp: Partial<Expense> = {
-        description: description,
-        amount: amount,
-        category: expenseForm.category!,
-        date: expenseForm.date || Date.now(),
-        paymentMethod: expenseForm.paymentMethod || 'CASH'
-      };
+    // Guard against double-submit while the atomic write is in flight (prevents duplicates)
+    if (isSaving) return;
+    setIsSaving(true);
+    setSubmitError('');
 
-      // Single atomic batch write: update expense + rollback old balance + apply new balance
-      await updateExpenseAtomic(editingExpense, updatedExp);
-    } else {
-      // Create mode
-      const expense: Omit<Expense, 'id'> = {
-        description: description,
-        amount: amount,
-        category: expenseForm.category!,
-        date: expenseForm.date || Date.now(),
-        approved: user.role === UserRole.ADMIN,
-        addedBy: user.name,
-        paymentMethod: expenseForm.paymentMethod || 'CASH'
-      };
+    try {
+      let success: boolean;
+      if (editingExpense) {
+        const updatedExp: Partial<Expense> = {
+          description: description,
+          amount: amount,
+          category: expenseForm.category!,
+          date: expenseForm.date || Date.now(),
+          paymentMethod: expenseForm.paymentMethod || 'CASH'
+        };
 
-      // Single atomic batch write: create expense + deduct balance (if approved)
-      await addExpenseAtomic(expense);
+        // Single atomic batch write: update expense + rollback old balance + apply new balance
+        success = await updateExpenseAtomic(editingExpense, updatedExp);
+      } else {
+        // Create mode
+        const expense: Omit<Expense, 'id'> = {
+          description: description,
+          amount: amount,
+          category: expenseForm.category!,
+          date: expenseForm.date || Date.now(),
+          approved: user.role === UserRole.ADMIN,
+          addedBy: user.name,
+          paymentMethod: expenseForm.paymentMethod || 'CASH'
+        };
+
+        // Single atomic batch write: create expense + deduct balance (if approved)
+        success = await addExpenseAtomic(expense);
+      }
+
+      if (!success) {
+        // Keep the modal open so the user can retry without losing their input
+        setSubmitError(t('save_failed'));
+        return;
+      }
+
+      setShowForm(false);
+      setEditingExpense(null);
+      setExpenseForm({
+        description: '',
+        amount: 0,
+        category: expenseCategories[0] || 'miscellaneous',
+        date: Date.now(),
+        paymentMethod: 'CASH'
+      });
+    } catch {
+      setSubmitError(t('save_failed'));
+    } finally {
+      setIsSaving(false);
     }
-
-    setShowForm(false);
-    setEditingExpense(null);
-    setExpenseForm({
-      description: '',
-      amount: 0,
-      category: expenseCategories[0] || 'miscellaneous',
-      date: Date.now(),
-      paymentMethod: 'CASH'
-    });
   };
 
   const handleEdit = (exp: Expense) => {
@@ -234,7 +256,7 @@ const Expenses: React.FC<ExpensesProps> = ({ user, t }) => {
           <form onSubmit={handleSubmit} className="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl space-y-6 scale-in-center" dir={isRTL ? 'rtl' : 'ltr'}>
             <div className="flex justify-between items-center">
               <h3 className="text-xl font-bold text-slate-800">{editingExpense ? t('edit_expense') : t('add_expense')}</h3>
-              <button type="button" onClick={() => { setShowForm(false); setEditingExpense(null); }} className="text-slate-400 p-2 hover:bg-slate-50 rounded-lg" aria-label={isRTL ? 'إغلاق' : 'Close'}><X size={24} aria-hidden="true" /></button>
+              <button type="button" disabled={isSaving} onClick={() => { setShowForm(false); setEditingExpense(null); setSubmitError(''); }} className="text-slate-400 p-2 hover:bg-slate-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed" aria-label={isRTL ? 'إغلاق' : 'Close'}><X size={24} aria-hidden="true" /></button>
             </div>
             <div className="space-y-4">
               <div>
@@ -307,9 +329,15 @@ const Expenses: React.FC<ExpensesProps> = ({ user, t }) => {
                 />
               </div>
             </div>
+            {submitError && (
+              <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
+                <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
+                {submitError}
+              </div>
+            )}
             <div className="flex gap-3 pt-4">
-              <button type="button" onClick={() => { setShowForm(false); setEditingExpense(null); }} className="flex-1 py-4 font-bold text-slate-500 hover:bg-slate-50 rounded-2xl transition-all focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2">{t('cancel')}</button>
-              <button type="submit" data-testid="expense-save" className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">{t('save')}</button>
+              <button type="button" disabled={isSaving} onClick={() => { setShowForm(false); setEditingExpense(null); setSubmitError(''); }} className="flex-1 py-4 font-bold text-slate-500 hover:bg-slate-50 rounded-2xl transition-all focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed">{t('cancel')}</button>
+              <button type="submit" data-testid="expense-save" disabled={isSaving} className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">{isSaving ? <><Loader2 size={18} className="animate-spin" aria-hidden="true" /> {t('saving')}</> : t('save')}</button>
             </div>
           </form>
         </div>
